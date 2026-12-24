@@ -2,7 +2,7 @@
 <!-- dev page: sheet.html?frames=0-27 | ?stk=0-80 | ?tpl=0-30 -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Anuphan&family=Bebas+Neue&family=Caveat&family=Charm&family=Chonburi&family=Itim&family=Kanit&family=Mali&family=Mitr&family=Pacifico&family=Pattaya&family=Press+Start+2P&family=Sriracha&display=swap">
 <style>body{margin:8px;display:flex;flex-wrap:wrap;gap:8px;font:11px Anuphan;background:#dfc6a0}div{text-align:center}canvas{display:block}</style>
-<script src="../js/art.js"></script><script src="../js/mascots.js"></script><script src="../js/frames.js"></script><script src="../js/layouts.js"></script><script src="../js/engine.js"></script>
+<script>window.MASCOT_BASE = '../';</script><script src="../js/art.js"></script><script src="../js/mascots.js"></script><script src="../js/frames.js"></script><script src="../js/layouts.js"></script><script src="../js/engine.js"></script>
 <script>
 const [k, v] = [...new URLSearchParams(location.search)][0] || ['frames', '0-27'], [a, b] = v.split('-').map(Number);
 const add = (w, h, n, fn) => { const c = mkCanvas(w, h), d = document.createElement('div'); d.append(c, n); document.body.append(d); fn(c.getContext('2d')); };
@@ -13,5 +13,5 @@ const go = () => {
   if (k === 'tpl') TEMPLATES.slice(a, b).forEach((t, i) => { const h = ratioH(t.rt), s = Math.min(230 / 1000, 290 / h); add(1000 * s, h * s, t.n, x => render(x, { ...t, H: h, cells: [], layers: t.layers.map(l => ({ ...l, x: l.x * 1000, y: l.y * h })) }, { scale: s, mode: 'thumb', seed: i })); });
 };
 const ratioH = rt => { const r = RATIOS.find(r => r[0] === rt); return Math.round(1000 * r[2] / r[1]); };
-Promise.all(FONTS.map(f => document.fonts.load(`40px "${f[0]}"`, 'กขA๒'))).finally(go);
+Promise.all([mascotReady, ...FONTS.map(f => document.fonts.load(`40px "${f[0]}"`, 'กขA๒'))]).finally(go);
 </script>

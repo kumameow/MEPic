@@ -45,7 +45,7 @@ function layoutStage() {
   const W = $('#wrap'); W.style.width = w + 'px'; W.style.height = hh + 'px'; W.style.marginTop = (top - bot) + 'px';
   cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr);
   const p = $('#peekers'), z = Math.min(small ? 46 : 92, w * .3); p.width = z * 2.1 * dpr; p.height = z * .74 * dpr; p.style.width = z * 2.1 + 'px'; p.style.height = z * .74 + 'px';
-  const c = p.getContext('2d'); c.scale(dpr, dpr); drawSticker(c, 'bearpeekx', z * .5, z * .46, z); drawSticker(c, 'tabbypeekx', z * 1.56, z * .46, z);
+  const c = p.getContext('2d'); c.scale(dpr, dpr); drawSticker(c, 'bearpeekx', z * .5, z * .46, z); drawSticker(c, 'tabbypeekx', z * 1.56, z * .47, z * .8);
   paint();
 }
 
@@ -404,7 +404,7 @@ $('#doCopy').onclick = e => busy(e.target, async () => { await navigator.clipboa
 $('#undo').append(icon('undo')); $('#redo').append(icon('redo')); $('.sel .del').append(icon('x')); $('.sel .dup').append(icon('dup')); $('.sel .rot').append(icon('rot'));
 $('#undo').onclick = () => step(-1); $('#redo').onclick = () => step(1); $('#save').onclick = openSave;
 $('#reset').onclick = () => { doc = { ...docFromTpl(TEMPLATES[0]), rt: '1:1', H: DW, lay: '4g', gap: 16, mar: 24, rad: 12, bg: sol('#fbeeda'), frs: [], tpl: null }; sel = null; commit(); layoutStage(); setTab('lay'); toast('เริ่มผืนใหม่แล้ว กดย้อนกลับเพื่อเอาของเดิมคืน'); };
-{ const c = $('#logoArt').getContext('2d'); drawSticker(c, 'bearpeek', 35, 45, 72); drawSticker(c, 'tabbypeek', 97, 45, 72); }
+const drawLogo = () => { const c = $('#logoArt').getContext('2d'); drawSticker(c, 'bearpeek', 35, 45, 72); drawSticker(c, 'tabbypeek', 100, 42, 62); };
 new ResizeObserver(layoutStage).observe($('#fit'));
 addEventListener('beforeunload', e => { if (dirty && images.size) e.preventDefault(); });
 
