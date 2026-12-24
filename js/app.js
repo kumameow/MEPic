@@ -76,11 +76,11 @@ function renderCtx() {
     if (L) {
       if (L.t !== 'p') a.push(degBox());
       if (L.t === 't') a.push(CB('text', 'แก้ข้อความ', () => { setTab('text'); $('#panel textarea')?.focus(); }));
-      if (L.t === 's') a.push(CB('bg', 'สี', () => setTab('stk')), CB('flip', 'พลิก', () => change(() => { L.fx = !L.fx; }, false)));
+      if (L.t === 's') a.push(!STICKERS[L.id][4] && CB('bg', 'สี', () => setTab('stk')), CB('flip', 'พลิก', () => change(() => { L.fx = !L.fx; }, false)));
       a.push(CB('up', 'ขึ้นหน้า', () => zorder(1)), CB('down', 'ลงหลัง', () => zorder(-1)), CB('dup', 'ทำซ้ำ', dupLayer), CB('trash', 'ลบ', delLayer, 'warn'));
     }
   }
-  c.replaceChildren(...a);
+  c.replaceChildren(...a.filter(Boolean));
 }
 /* rotation in degrees for whatever is selected: a free item turns itself, a photo in a slot turns inside its slot */
 const spin = () => curLayer() || curPhoto();
@@ -262,7 +262,7 @@ function endPd(e) {
   if (d.k === 'img') { const c = hitCell(p); if (c >= 0) change(() => { doc.cells[c] = newPhoto(d.id); sel = { k: 'cell', i: c }; }); else addLayer({ ...photoLayer(d.id), x: p[0], y: p[1], r: 0 }); }
 }
 addEventListener('pointerup', endPd); addEventListener('pointercancel', endPd);
-const newSticker = id => ({ t: 's', id, x: DW / 2, y: doc.H / 2, s: STICKERS[id][0] === 'mascot' ? 290 : 220, r: 0 });
+const newSticker = id => ({ t: 's', id, x: DW / 2, y: doc.H / 2, s: STICKERS[id][0] === 'mascot' || STICKERS[id][4] ? 290 : 220, r: 0 });
 
 /* ---------- frame stack ---------- */
 let stacking = false, frSel = 0;
@@ -337,10 +337,10 @@ const PANELS = {
     }), 'x', doc.lay === id, () => setLayout(id), '', { 'aria-label': `เลย์เอาต์ ${l.n} รูป แบบ ${id}` })))];
   },
   stk() {
-    const L = curLayer(), s = L && L.t === 's' ? L : null, d = s && STICKERS[s.id], own = d && d[0] === 'mascot';
-    return [H2('สติกเกอร์'), s && h('div', { class: 'box' }, !own && [H3('สีหลัก'), swatch((s.c && s.c[0]) || d[2][0], v => { s.c = [v, s.c && s.c[1]]; }), d[2][1] && [H3('สีรอง'), swatch((s.c && s.c[1]) || d[2][1], v => { s.c = [s.c && s.c[0], v]; })]], degSlider(), slider('ความทึบ', 10, 100, (s.o ?? 1) * 100, v => { s.o = v / 100; }, '%'), chips([[false, 'ไม่มีขอบ'], [true, 'ขอบขาวแบบไดคัท']], !!s.out, v => change(() => { s.out = v; }))),
+    const L = curLayer(), s = L && L.t === 's' ? L : null, d = s && STICKERS[s.id], pic = d && d[4], own = d && (d[0] === 'mascot' || pic);
+    return [H2('สติกเกอร์'), s && h('div', { class: 'box' }, !own && [H3('สีหลัก'), swatch((s.c && s.c[0]) || d[2][0], v => { s.c = [v, s.c && s.c[1]]; }), d[2][1] && [H3('สีรอง'), swatch((s.c && s.c[1]) || d[2][1], v => { s.c = [s.c && s.c[0], v]; })]], degSlider(), slider('ความทึบ', 10, 100, (s.o ?? 1) * 100, v => { s.o = v / 100; }, '%'), !pic && chips([[false, 'ไม่มีขอบ'], [true, 'ขอบขาวแบบไดคัท']], !!s.out, v => change(() => { s.out = v; }))),
     chips(Object.entries(STICKER_CATS), pick.stk, id => { pick.stk = id; renderPanel(true); }),
-    h('div', { class: 'grid c4' }, Object.entries(STICKERS).filter(([, v]) => pick.stk === 'all' || v[0] === pick.stk).map(([id, v]) => item(art(150, 150, (x, w) => { const m = v[0] === 'mascot', z = Math.min(w * .94, w * (m ? .8 : .94) / v[1]); drawSticker(x, id, w / 2, w * (m ? .57 : .5), z); }), 'x', false, () => { const n = doc.layers.length; addLayer({ ...newSticker(id), x: DW * (.5 + ((n * 7) % 5 - 2) * .05), y: doc.H * (.5 + ((n * 3) % 5 - 2) * .04) }); }, '', { 'aria-label': 'สติกเกอร์ ' + id, 'data-drag': 'stk|' + id })))];
+    h('div', { class: 'grid c4' }, Object.entries(STICKERS).filter(([, v]) => pick.stk === 'all' || v[0] === pick.stk).map(([id, v]) => item(art(150, 150, (x, w) => { if (v[4] && !stickerPic(id).ok) return void stickerPic(id).ready.then(() => { if (stickerPic(id).ok) drawSticker(x, id, w / 2, w / 2, Math.min(w * .94, w * .94 / v[1])); }); const m = v[0] === 'mascot', z = Math.min(w * .94, w * (m ? .8 : .94) / v[1]); drawSticker(x, id, w / 2, w * (m ? .57 : .5), z); }), 'x', false, () => { const n = doc.layers.length; addLayer({ ...newSticker(id), x: DW * (.5 + ((n * 7) % 5 - 2) * .05), y: doc.H * (.5 + ((n * 3) % 5 - 2) * .04) }); }, '', { 'aria-label': 'สติกเกอร์ ' + (v[4] ? STICKER_CATS[v[0]] + ' ' + parseInt(id.slice(-2), 10) : id), 'data-drag': 'stk|' + id })))];
   },
   text() {
     const L = curLayer(), t = L && L.t === 't' ? L : null; let out = [H2('ข้อความ')];
@@ -390,6 +390,7 @@ function syncDlg() {
 }
 async function makeBlob(fmt) {
   await Promise.all(doc.layers.filter(l => l.t === 't').map(l => document.fonts.load(`40px "${l.font}"`, l.txt).catch(() => { })));
+  await Promise.all(doc.layers.filter(l => l.t === 's' && STICKERS[l.id][4]).map(l => stickerPic(l.id).ready));
   await new Promise(r => setTimeout(r, 30)); const s = outScale(), c = mkCanvas(DW * s, doc.H * s); render(c.getContext('2d'), doc, { scale: s, mode: 'export' });
   return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('blob')), fmt === 'png' ? 'image/png' : 'image/jpeg', .94));
 }
