@@ -1,0 +1,351 @@
+'use strict';
+/* MEPic – editor UI */
+
+const $ = s => document.querySelector(s);
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) { if (v == null) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else if (k === 'html') e.innerHTML = v; else if (k in e && typeof v !== 'string') e[k] = v; else e.setAttribute(k, v); }
+  e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
+}
+const IC = {
+  tpl: 'M4 5h16v14H4zM4 10h16M10 10v9', lay: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.2h.01', frame: 'M3 3h18v18H3zM7 7h10v10H7z', bg: 'M12 3l8 8-8 8-8-8zM12 3v16M20 17q2 3 0 4-2-1 0-4', stk: 'M12 21a9 9 0 1 1 9-9c-5 0-9 4-9 9zM8.5 10h.01M14 9h.01M8 13.5q2 2 4 1', text: 'M5 6V4h14v2M12 4v16M9 20h6', pen: 'M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4',
+  undo: 'M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3', redo: 'M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3', x: 'M6 6l12 12M18 6L6 18', dup: 'M9 9h11v11H9zM5 15H4V4h11v1', rot: 'M8 4H4v4M16 20h4v-4M4 4l16 16', plus: 'M12 5v14M5 12h14', turn: 'M20 11a8 8 0 1 0-2 6M20 5v6h-6', flip: 'M12 3v18M9 7l-6 10h6zM15 7l6 10h-6z', swap: 'M7 4L3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', up: 'M12 20V5M6 11l6-6 6 6', down: 'M12 4v15M6 13l6 6 6-6', magic: 'M4 20L15 9M17 3v4M15 5h4M20 11v3M18.5 12.5h3M8 4v3M6.5 5.5h3', free: 'M4 7l9-3 3 9-9 3zM12 20h8v-7', upl: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4'
+};
+const icon = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<path d="${IC[n]}"/>`; return s; };
+let toastT; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); };
+
+/* ---------- state ---------- */
+const ratioH = rt => { const r = RATIOS.find(r => r[0] === rt); return Math.round(DW * r[2] / r[1]); };
+const clone = o => JSON.parse(JSON.stringify(o));
+function docFromTpl(t, photos = []) {
+  const H = ratioH(t.rt);
+  return { H, rt: t.rt, lay: t.lay, gap: t.gap, mar: t.mar, rad: t.rad, bg: clone(t.bg), fr: t.fr ? { id: t.fr.id, c: t.fr.c || [] } : null, cells: photos.map(p => p && { ...p, z: 1, ox: 0, oy: 0 }), layers: t.layers.map(l => ({ ...clone(l), x: l.x * DW, y: l.y * H })), tpl: t.n };
+}
+let doc = docFromTpl(TEMPLATES[0]), sel = null, tab = 'tpl', swapFrom = null, dirty = false;
+let hist = [JSON.stringify(doc)], hi = 0;
+const cv = $('#cv'), cx = cv.getContext('2d'); let cs = 1; // css px per document unit
+const pen = { pen: 'pen', c: '#b5472f', sw: 12 };
+const pick = { tpl: 'xmas', frame: 'xmas', stk: 'mascot', lay: 'all' };
+
+let queued = false;
+function paint() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; render(cx, doc, { scale: cv.width / DW, mode: 'edit' }); placeSel(); }); }
+function commit() {
+  const s = JSON.stringify(doc); if (s === hist[hi]) return;
+  hist = hist.slice(Math.max(0, hi - 60), hi + 1); hist.push(s); hi = hist.length - 1; dirty = true; syncTop();
+}
+function step(d) { if (!hist[hi + d]) return; hi += d; doc = JSON.parse(hist[hi]); sel = null; swapFrom = null; layoutStage(); refresh(); syncTop(); }
+function syncTop() { $('#undo').disabled = hi === 0; $('#redo').disabled = hi >= hist.length - 1; }
+function change(fn, re = true) { fn(); commit(); paint(); if (re) refresh(); }
+
+function layoutStage() {
+  const f = $('#fit').getBoundingClientRect(), small = innerWidth <= 900, padX = small ? 26 : 60, top = small ? 36 : 80, bot = small ? 18 : 34;
+  const s = Math.max(.05, Math.min((f.width - padX * 2) / DW, (f.height - top - bot) / doc.H)); cs = s;
+  const w = Math.round(DW * s), hh = Math.round(doc.H * s), dpr = Math.min(2, devicePixelRatio || 1);
+  const W = $('#wrap'); W.style.width = w + 'px'; W.style.height = hh + 'px'; W.style.marginTop = (top - bot) + 'px';
+  cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr);
+  const p = $('#peekers'), z = Math.min(small ? 46 : 92, w * .3); p.width = z * 2.1 * dpr; p.height = z * .74 * dpr; p.style.width = z * 2.1 + 'px'; p.style.height = z * .74 + 'px';
+  const c = p.getContext('2d'); c.scale(dpr, dpr); drawSticker(c, 'bearpeekx', z * .5, z * .46, z); drawSticker(c, 'tabbypeekx', z * 1.56, z * .46, z);
+  paint();
+}
+
+/* ---------- selection ---------- */
+const curLayer = () => sel && sel.k === 'layer' ? doc.layers[sel.i] : null;
+const curPhoto = () => sel && sel.k === 'cell' ? doc.cells[sel.i] || null : curLayer() && curLayer().t === 'p' ? curLayer().ph : null;
+function select(s) {
+  const was = JSON.stringify(sel); sel = s; if (JSON.stringify(s) !== was) { renderCtx(); if (['photo', 'text', 'stk'].includes(tab)) renderPanel(true); } placeSel();
+}
+function placeSel() {
+  const b = $('#sel'); let g = null; const L = curLayer();
+  if (L) { const q = layerBox(L); g = { cx: L.x, cy: L.y, w: q.w, h: q.h, r: L.r || 0 }; }
+  else if (sel && sel.k === 'cell') g = cellGeom(doc)[sel.i];
+  if (!g) { b.hidden = true; return; }
+  b.hidden = false; b.classList.toggle('cell-sel', !L);
+  const w = Math.max(24, g.w * cs), hh = Math.max(24, g.h * cs); b.style.width = w + 'px'; b.style.height = hh + 'px';
+  b.style.transform = `translate(${g.cx * cs - w / 2}px,${g.cy * cs - hh / 2}px) rotate(${g.r}rad)`;
+}
+const CB = (ic, label, fn, cls) => h('button', { type: 'button', onclick: fn, class: cls }, icon(ic), label);
+function renderCtx() {
+  const c = $('#ctx'), L = curLayer(), ph = curPhoto(); let a = [];
+  if (swapFrom != null) a = [h('p', {}, 'แตะช่องที่อยากสลับด้วย'), CB('x', 'ยกเลิก', () => { swapFrom = null; renderCtx(); })];
+  else if (!sel) a = [h('p', {}, tab === 'draw' ? 'ลากบนรูปเพื่อวาด' : 'แตะช่องเพื่อใส่รูป หรือแตะสติกเกอร์เพื่อแก้')];
+  else {
+    if (sel.k === 'cell' && !ph) a.push(CB('plus', 'ใส่รูป', () => pickFiles(sel.i)));
+    if (ph) a.push(CB('magic', 'แต่งสี', () => setTab('photo')), CB('upl', 'เปลี่ยนรูป', () => pickFiles(sel.k === 'cell' ? sel.i : 'layer')), CB('turn', 'หมุน', () => change(() => { if (L) { L.r += Math.PI / 2; } else ph.r = (ph.r || 0) + Math.PI / 2; }, false)), CB('flip', 'พลิก', () => change(() => { ph.fx = !ph.fx; }, false)));
+    if (sel.k === 'cell' && ph) a.push(CB('swap', 'สลับที่', () => { swapFrom = sel.i; renderCtx(); }), CB('trash', 'นำออก', () => change(() => { doc.cells[sel.i] = null; }), 'warn'));
+    if (L) {
+      if (L.t === 't') a.push(CB('text', 'แก้ข้อความ', () => { setTab('text'); $('#panel textarea')?.focus(); }));
+      if (L.t === 's') a.push(CB('bg', 'สี', () => setTab('stk')), CB('flip', 'พลิก', () => change(() => { L.fx = !L.fx; }, false)));
+      a.push(CB('up', 'ขึ้นหน้า', () => zorder(1)), CB('down', 'ลงหลัง', () => zorder(-1)), CB('dup', 'ทำซ้ำ', dupLayer), CB('trash', 'ลบ', delLayer, 'warn'));
+    }
+  }
+  c.replaceChildren(...a);
+}
+function zorder(d) { const i = sel.i, j = i + d; if (j < 0 || j >= doc.layers.length) return; change(() => { const [l] = doc.layers.splice(i, 1); doc.layers.splice(j, 0, l); sel = { k: 'layer', i: j }; }, false); }
+function dupLayer() { const L = clone(curLayer()); L.x += 40; L.y += 40; addLayer(L); }
+function delLayer() { const i = sel.i; change(() => { doc.layers.splice(i, 1); sel = null; }); }
+function addLayer(L) { change(() => { doc.layers.push(L); sel = { k: 'layer', i: doc.layers.length - 1 }; }); }
+
+/* ---------- photos ---------- */
+let fileTarget = null;
+function pickFiles(target = null) { fileTarget = target; const f = $('#file'); f.multiple = target !== 'layer'; f.value = ''; f.click(); }
+$('#file').onchange = e => addFiles([...e.target.files], fileTarget);
+function loadImage(src) { return new Promise((ok, no) => { const el = new Image(); el.onload = () => ok(el); el.onerror = no; el.src = src; }); }
+let imgN = 0;
+function register(el, w, hh) {
+  const id = 'p' + (++imgN), k = Math.min(1, 1200 / Math.max(w, hh)), prev = mkCanvas(w * k, hh * k), x = prev.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(el, 0, 0, prev.width, prev.height);
+  images.set(id, { el, w, h: hh, prev }); return id;
+}
+async function addFiles(files, target = null) {
+  const ids = []; let bad = 0;
+  for (const f of files) { try { const el = await loadImage(URL.createObjectURL(f)); if (!el.naturalWidth) throw 0; ids.push(register(el, el.naturalWidth, el.naturalHeight)); } catch { bad++; } }
+  if (ids.length) placePhotos(ids, target);
+  if (bad) toast(`เปิดไม่ได้ ${bad} ไฟล์ ลองแปลงเป็น JPG หรือ PNG ก่อน`);
+}
+function photoLayer(img, i = 0) { const im = images.get(img), k = Math.sqrt(170000 / (im.w * im.h)), w = im.w * k, hh = im.h * k; return { t: 'p', ph: newPhoto(img), w, h: hh, st: 'border', x: DW * (.35 + (i * .17) % .4), y: doc.H * (.35 + (i * .23) % .35), r: ((i * 37) % 17 - 8) * Math.PI / 180 }; }
+function placePhotos(ids, target) {
+  change(() => {
+    if (target === 'layer' && curLayer() && curLayer().t === 'p') { const L = curLayer(), im = images.get(ids[0]), a = L.w * L.h; L.ph = newPhoto(ids[0]); L.w = Math.sqrt(a * im.w / im.h); L.h = a / L.w; return; }
+    if (!doc.lay) { ids.forEach((id, i) => doc.layers.push(photoLayer(id, doc.layers.length + i))); sel = { k: 'layer', i: doc.layers.length - 1 }; return; }
+    const q = [...ids]; if (typeof target === 'number') doc.cells[target] = newPhoto(q.shift());
+    let n = LAYOUTS[doc.lay].n; const empty = () => { for (let i = 0; i < n; i++) if (!doc.cells[i]) return i; return -1; };
+    const have = doc.cells.filter(Boolean).length + q.length;
+    if (!doc.tpl && have > n) { const id = Object.keys(LAYOUTS).find(k => LAYOUTS[k].kind === 'grid' && LAYOUTS[k].n === Math.min(have, 12)); if (id) { doc.lay = id; n = LAYOUTS[id].n; } }
+    while (q.length) { const i = empty(); if (i < 0) break; doc.cells[i] = newPhoto(q.shift()); }
+    if (q.length) toast(`ช่องเต็มแล้ว อีก ${q.length} รูปรออยู่ในแท็บรูปภาพ`);
+  });
+}
+function useImage(id) {
+  if (sel && sel.k === 'cell') return change(() => { doc.cells[sel.i] = newPhoto(id); });
+  if (curLayer() && curLayer().t === 'p') return placePhotos([id], 'layer');
+  if (doc.lay) { const n = LAYOUTS[doc.lay].n; for (let i = 0; i < n; i++) if (!doc.cells[i]) return change(() => { doc.cells[i] = newPhoto(id); }); return toast('ช่องเต็มแล้ว เลือกช่องที่จะเปลี่ยนก่อน'); }
+  placePhotos([id]);
+}
+function addSamples() { const n = Math.max(3, Math.min(6, doc.lay ? LAYOUTS[doc.lay].n : 3)); placePhotos(Array.from({ length: n }, (_, i) => { const c = demoScene(i); return register(c, c.width, c.height); })); }
+const allPhotos = () => [...doc.cells.filter(Boolean), ...doc.layers.filter(l => l.t === 'p').map(l => l.ph)];
+// empty slots pick up photos the user already added but that are not on the page yet
+function fillFromLibrary() { const n = LAYOUTS[doc.lay].n, used = new Set(allPhotos().map(p => p.img)), rest = [...images.keys()].filter(id => !used.has(id)); for (let i = 0; i < n && rest.length; i++) if (!doc.cells[i]) doc.cells[i] = newPhoto(rest.shift()); }
+function applyTpl(t) { const p = allPhotos(); doc = docFromTpl(t, p); fillFromLibrary(); sel = null; commit(); layoutStage(); refresh(); }
+function setLayout(id) {
+  change(() => {
+    if (!doc.lay) { doc.cells = allPhotos(); doc.layers = doc.layers.filter(l => l.t !== 'p'); }
+    doc.lay = id; doc.cells = doc.cells.map(p => p && { ...p, z: 1, ox: 0, oy: 0 }); sel = null; if (!doc.gap && LAYOUTS[id].n > 1 && !doc.tpl) doc.gap = 14;
+  });
+}
+function toFree() {
+  change(() => {
+    const g = cellGeom(doc), add = []; g.forEach((c, i) => { const p = doc.cells[i]; if (p) add.push({ t: 'p', ph: p, w: c.w, h: c.h, st: c.st || 'none', x: c.cx, y: c.cy, r: c.r }); });
+    doc.cells.slice(g.length).filter(Boolean).forEach((p, i) => add.push({ ...photoLayer(p.img, i), ph: p })); doc.layers = [...add, ...doc.layers]; doc.cells = []; doc.lay = ''; sel = null;
+  });
+  toast('ตอนนี้ลาก ย่อ ขยาย และหมุนรูปได้อิสระ');
+}
+function setRatio(rt) { const H = ratioH(rt), k = H / doc.H; doc.layers.forEach(l => { l.y *= k; }); doc.H = H; doc.rt = rt; sel = null; commit(); layoutStage(); refresh(); }
+
+/* ---------- pointer input ---------- */
+const pts = new Map(); let ges = null;
+const toDoc = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / cs, (e.clientY - r.top) / cs]; };
+const local = (p, g) => { const dx = p[0] - g.cx, dy = p[1] - g.cy, c = Math.cos(-(g.r || 0)), s = Math.sin(-(g.r || 0)); return [dx * c - dy * s, dx * s + dy * c]; };
+function hitCell(p) { const g = cellGeom(doc); for (let i = g.length - 1; i >= 0; i--) { const [x, y] = local(p, g[i]); if (g[i].path ? measure.isPointInPath(g[i].path, x, y) : Math.abs(x) < g[i].w / 2 && Math.abs(y) < g[i].h / 2) return i; } return -1; }
+function hitLayer(p) { const pad = 8 / cs; for (let i = doc.layers.length - 1; i >= 0; i--) { const L = doc.layers[i], b = layerBox(L), [x, y] = local(p, { cx: L.x, cy: L.y, r: L.r }); if (Math.abs(x) < b.w / 2 + pad && Math.abs(y) < b.h / 2 + pad) return i; } return -1; }
+const scaleLayer = (L, o, k) => { k = Math.max(k, .04); if (L.t === 's') L.s = Math.max(20, o.s * k); else if (L.t === 't') { L.size = Math.max(12, o.size * k); if (o.sw) L.sw = o.sw * L.size / o.size; } else if (L.t === 'd') L.k = o.k * k; else { L.w = Math.max(40, o.w * k); L.h = o.h * L.w / o.w; } };
+const snapR = r => { const q = Math.PI / 4, n = Math.round(r / q) * q; return Math.abs(r - n) < .05 ? n : r; };
+
+$('#fit').addEventListener('pointerdown', e => {
+  if (e.target.closest('.h')) return;
+  const p = toDoc(e); pts.set(e.pointerId, p); try { $('#fit').setPointerCapture(e.pointerId); } catch { }
+  if (tab === 'draw') { if (pts.size === 1) { ges = { k: 'draw', L: { t: 'd', pts: [p], x: 0, y: 0, k: 1, w: 0, h: 0, r: 0, ...pen } }; } return; }
+  if (pts.size === 2 && sel) return startPinch();
+  if (pts.size > 1) return;
+  const li = hitLayer(p);
+  if (li >= 0) { const again = sel && sel.k === 'layer' && sel.i === li; select({ k: 'layer', i: li }); const L = doc.layers[li]; ges = { k: 'move', p, x: L.x, y: L.y, again, moved: false }; return; }
+  const ci = hitCell(p);
+  if (ci >= 0) {
+    if (swapFrom != null) { const a = swapFrom; swapFrom = null; change(() => { const t = doc.cells[a] || null; doc.cells[a] = doc.cells[ci] || null; doc.cells[ci] = t; for (const i of [a, ci]) if (doc.cells[i]) Object.assign(doc.cells[i], { z: 1, ox: 0, oy: 0 }); sel = { k: 'cell', i: ci }; }); return; }
+    select({ k: 'cell', i: ci }); const ph = doc.cells[ci]; ges = { k: 'pan', p, i: ci, ox: ph ? ph.ox : 0, oy: ph ? ph.oy : 0, moved: false }; return;
+  }
+  select(null); ges = null;
+});
+function startPinch() {
+  const [a, b] = [...pts.values()], L = curLayer(), ph = curPhoto(); if (!L && !ph) return;
+  ges = { k: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0]), o: clone(L || ph), layer: !!L, moved: true };
+}
+addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return; const p = toDoc(e); pts.set(e.pointerId, p); if (!ges) return;
+  if (ges.k === 'draw') { const a = ges.L.pts, q = a[a.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 4) { a.push(p); drawLive(); } return; }
+  if (ges.k === 'pinch' && pts.size >= 2) {
+    const [a, b] = [...pts.values()], k = Math.hypot(a[0] - b[0], a[1] - b[1]) / ges.d, da = Math.atan2(b[1] - a[1], b[0] - a[0]) - ges.a;
+    if (ges.layer) { const L = curLayer(); scaleLayer(L, ges.o, k); L.r = snapR(ges.o.r + da); } else curPhoto().z = Math.max(1, Math.min(6, ges.o.z * k)); return paint();
+  }
+  if (ges.k === 'rot') { const L = curLayer(), d = Math.hypot(p[0] - L.x, p[1] - L.y), a = Math.atan2(p[1] - L.y, p[0] - L.x); scaleLayer(L, ges.o, d / ges.d); L.r = snapR(ges.o.r + a - ges.a); ges.moved = true; return paint(); }
+  const dx = p[0] - ges.p[0], dy = p[1] - ges.p[1]; if (!ges.moved && Math.hypot(dx, dy) * cs < 5) return; ges.moved = true;
+  if (ges.k === 'move') { const L = curLayer(); let x = ges.x + dx, y = ges.y + dy; const t = 7 / cs, sx = Math.abs(x - DW / 2) < t, sy = Math.abs(y - doc.H / 2) < t; if (sx) x = DW / 2; if (sy) y = doc.H / 2; $('#gv').classList.toggle('on', sx); $('#gh').classList.toggle('on', sy); L.x = Math.max(0, Math.min(DW, x)); L.y = Math.max(0, Math.min(doc.H, y)); paint(); }
+  if (ges.k === 'pan') { const ph = doc.cells[ges.i], g = cellGeom(doc)[ges.i]; if (!ph) return; const c = Math.cos(-g.r), s = Math.sin(-g.r), w = g.st ? cardInner(g.w, g.h, g.st).w : g.w; ph.ox = ges.ox + (dx * c - dy * s) / w; ph.oy = ges.oy + (dx * s + dy * c) / w; paint(); }
+});
+function endPointer(e) {
+  if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); $('#gv').classList.remove('on'); $('#gh').classList.remove('on'); const g = ges;
+  if (g && g.k === 'pinch' && pts.size) { ges = null; commit(); return; } ges = null; if (!g || e.type === 'pointercancel') { if (g) { commit(); paint(); } return; }
+  if (g.k === 'draw') {
+    const L = g.L, xs = L.pts.map(p => p[0]), ys = L.pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    L.x = (x0 + x1) / 2; L.y = (y0 + y1) / 2; L.w = x1 - x0 + L.sw * 2; L.h = y1 - y0 + L.sw * 2; L.pts = L.pts.map(p => [+(p[0] - L.x).toFixed(1), +(p[1] - L.y).toFixed(1)]); doc.layers.push(L); commit(); paint(); return;
+  }
+  if (!g.moved) { if (g.k === 'pan' && !doc.cells[g.i]) pickFiles(g.i); if (g.k === 'move' && g.again && curLayer() && curLayer().t === 't') { setTab('text'); $('#panel textarea')?.focus(); } }
+  commit();
+}
+addEventListener('pointerup', endPointer); addEventListener('pointercancel', endPointer);
+function drawLive() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; if (!ges || ges.k !== 'draw') return paint(); const S = cv.width / DW; render(cx, { ...doc, layers: [...doc.layers, ges.L] }, { scale: S, mode: 'edit' }); }); }
+$('#sel').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.h'); if (!b || b.dataset.h !== 'rot') return; e.preventDefault(); const L = curLayer(), p = toDoc(e); pts.clear(); pts.set(e.pointerId, p);
+  ges = { k: 'rot', o: clone(L), d: Math.max(8, Math.hypot(p[0] - L.x, p[1] - L.y)), a: Math.atan2(p[1] - L.y, p[0] - L.x) };
+});
+$('#sel').addEventListener('click', e => { const b = e.target.closest('.h'); if (!b) return; if (b.dataset.h === 'del') delLayer(); if (b.dataset.h === 'dup') dupLayer(); });
+let wheelT; $('#fit').addEventListener('wheel', e => {
+  const L = curLayer(), ph = curPhoto(); if (!sel || (!L && !ph)) return; e.preventDefault(); const k = Math.exp(-e.deltaY * .0012);
+  if (L) scaleLayer(L, clone(L), k); else ph.z = Math.max(1, Math.min(6, ph.z * k)); paint(); clearTimeout(wheelT); wheelT = setTimeout(commit, 250);
+}, { passive: false });
+addEventListener('keydown', e => {
+  if ($('#dlg').open) return; const typing = /TEXTAREA|SELECT/.test(e.target.tagName) || (e.target.tagName === 'INPUT' && e.target.type !== 'range'), m = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); if (typing) return;
+  if (m && k === 'z') { e.preventDefault(); return step(e.shiftKey ? 1 : -1); } if (m && k === 'y') { e.preventDefault(); return step(1); }
+  if (m && k === 's') { e.preventDefault(); return openSave(); }
+  if (m && k === 'd' && curLayer()) { e.preventDefault(); return dupLayer(); }
+  if (k === 'escape') { swapFrom = null; select(null); renderCtx(); }
+  if ((k === 'delete' || k === 'backspace') && sel) { e.preventDefault(); if (curLayer()) delLayer(); else change(() => { doc.cells[sel.i] = null; }); }
+  const a = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
+  if (a && curLayer() && e.target.type !== 'range') { e.preventDefault(); const L = curLayer(), n = e.shiftKey ? 20 : 4; L.x += a[0] * n; L.y += a[1] * n; paint(); commit(); }
+});
+addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/')); if (f.length) { e.preventDefault(); addFiles(f); } });
+let dragN = 0; const hasFiles = e => [...e.dataTransfer.types].includes('Files');
+addEventListener('dragenter', e => { if (hasFiles(e)) { dragN++; $('#stage').classList.add('dragging'); } });
+addEventListener('dragleave', e => { if (hasFiles(e) && --dragN <= 0) $('#stage').classList.remove('dragging'); });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  e.preventDefault(); dragN = 0; $('#stage').classList.remove('dragging'); const c = cv.contains(e.target) || $('#fit').contains(e.target) ? hitCell(toDoc(e)) : -1, id = e.dataTransfer.getData('text/mepic');
+  if (id && images.has(id)) { if (c >= 0) { sel = { k: 'cell', i: c }; useImage(id); } else if (!doc.lay) placePhotos([id]); return; }
+  const f = [...e.dataTransfer.files].filter(f => f.type.startsWith('image/')); if (f.length) addFiles(f, c >= 0 ? c : null);
+});
+
+/* ---------- panels ---------- */
+const TABS = [['tpl', 'เทมเพลต', 'tpl'], ['frame', 'เฟรม', 'frame'], ['photo', 'รูปภาพ', 'photo'], ['lay', 'เลย์เอาต์', 'lay'], ['stk', 'สติกเกอร์', 'stk'], ['text', 'ข้อความ', 'text'], ['bg', 'พื้นหลัง', 'bg'], ['draw', 'วาด', 'pen']];
+$('#tabs').append(...TABS.map(t => h('button', { type: 'button', 'data-t': t[0], onclick: () => setTab(t[0]) }, icon(t[2]), t[1])));
+function setTab(t) { tab = t; if (t === 'draw') sel = null; renderPanel(); renderCtx(); placeSel(); cv.style.cursor = t === 'draw' ? 'crosshair' : ''; }
+function refresh() { renderPanel(true); renderCtx(); paint(); }
+
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && e.target._draw) { const c = e.target; c._draw(c); c._draw = null; io.unobserve(c); } }), { root: null, rootMargin: '250px' });
+function art(w, hh, draw) { const c = mkCanvas(w, hh); c._draw = c => draw(c.getContext('2d'), c.width, c.height); io.observe(c); return c; }
+const chips = (list, cur, fn, wrap) => h('div', { class: 'chips' + (wrap ? ' wrapc' : '') }, list.map(([id, n]) => h('button', { type: 'button', 'aria-pressed': String(id === cur), onclick: () => fn(id) }, n)));
+const item = (canvas, label, on, fn, cls = '', extra = {}) => h('button', { type: 'button', class: 'cell ' + cls, 'aria-pressed': String(!!on), onclick: fn, ...extra, ...(typeof label === 'string' && !extra['aria-label'] ? {} : {}) }, h('div', { class: 'art' }, canvas), label && !extra['aria-label'] ? h('span', {}, label) : null);
+function slider(label, min, max, val, fn, unit = '') { const o = h('output', {}, Math.round(val) + unit); const i = h('input', { type: 'range', min: String(min), max: String(max), 'aria-label': label, oninput: e => { o.textContent = Math.round(e.target.value) + unit; fn(+e.target.value); paint(); }, onchange: () => commit(), ondblclick: e => { if (min < 0) { e.target.value = 0; o.textContent = '0' + unit; fn(0); paint(); commit(); } } }); i.value = val; return h('div', { class: 'sl' }, h('span', {}, label), o, i); }
+const EARTH = ['#ffffff', '#fbeeda', '#e9cfa6', '#d9a441', '#c98f5e', '#a0714a', '#6d4a34', '#3b2a2a', '#c9483f', '#d9776c', '#f0b7a8', '#4a6b52', '#8a9a6b', '#7fa9b5', '#8d7f98'];
+function swatch(cur, fn, nil) {
+  const b = c => h('button', { type: 'button', style: `background:${c}`, 'aria-label': 'สี ' + c, 'aria-pressed': String(c === cur), onclick: e => { mark(e.currentTarget); fn(c); paint(); commit(); } });
+  const mark = t => box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === t)));
+  const inp = h('input', { type: 'color', 'aria-label': 'เลือกสีเอง', oninput: e => { mark(null); fn(e.target.value); paint(); }, onchange: () => commit() }); inp.value = /^#[0-9a-f]{6}$/i.test(cur || '') ? cur : '#a0714a';
+  const box = h('div', { class: 'sw' }, nil && h('button', { type: 'button', class: 'nil', 'aria-label': 'ไม่ใส่สี', 'aria-pressed': String(!cur), onclick: e => { mark(e.currentTarget); fn(null); paint(); commit(); } }), EARTH.map(b), h('label', { title: 'เลือกสีเอง' }, inp)); return box;
+}
+const H2 = t => h('h2', {}, t), H3 = t => h('h3', {}, t);
+
+const PANELS = {
+  tpl() {
+    const list = TEMPLATES.map((t, i) => [t, i]).filter(([t]) => pick.tpl === 'all' || t.cat.includes(pick.tpl));
+    return [H2('เทมเพลต'), chips(Object.entries(TPL_CATS), pick.tpl, id => { pick.tpl = id; renderPanel(); }),
+    h('div', { class: 'grid' }, list.map(([t, i]) => { const H = ratioH(t.rt), s = Math.min(280 / DW, 350 / H); const c = item(art(DW * s, H * s, (x, w) => render(x, docFromTpl(t), { scale: w / DW, mode: 'thumb', seed: i })), t.n, doc.tpl === t.n, () => applyTpl(t)); c.style.setProperty('--ar', '4/5'); return c; }))];
+  },
+  frame() {
+    const f = doc.fr && FRAMES[doc.fr.id], list = Object.entries(FRAMES).filter(([, d]) => pick.frame === 'all' || d.cat === pick.frame);
+    return [H2('เฟรม'), f && h('div', { class: 'box' }, H3('สีของ “' + f.name + '”'), f.c.slice(0, 3).map((c, i) => swatch((doc.fr.c && doc.fr.c[i]) || c, v => { doc.fr.c = f.c.map((d, k) => (k === i ? v : (doc.fr.c || [])[k]) || d); })), h('div', { class: 'row' }, h('button', { type: 'button', class: 'linkish', onclick: () => change(() => { doc.fr.c = []; }) }, 'คืนสีเดิม'), h('button', { type: 'button', class: 'linkish', onclick: () => change(() => { doc.fr = null; }) }, 'เอาเฟรมออก'))),
+    chips(Object.entries(FRAME_CATS), pick.frame, id => { pick.frame = id; renderPanel(); }),
+    h('div', { class: 'grid c3' }, list.map(([id, d], i) => item(art(220, 220, (x, w) => render(x, { H: DW, lay: '1', gap: 0, mar: 0, rad: 0, bg: sol('#fbf2e2'), fr: { id }, cells: [], layers: [] }, { scale: w / DW, mode: 'thumb', seed: i })), d.name, doc.fr && doc.fr.id === id, () => change(() => { doc.fr = { id, c: [] }; if (d.pad.some(Boolean) && LAYOUTS[doc.lay]?.kind === 'grid') doc.mar = Math.min(doc.mar, 14); }), 'flat')))];
+  },
+  photo() {
+    const ph = curPhoto(), L = curLayer(), out = [H2('รูปภาพ'), h('button', { type: 'button', class: 'big', onclick: () => pickFiles(null) }, icon('plus'), 'เลือกรูปจากเครื่อง')];
+    if (!images.size) return [...out, h('div', { class: 'row' }, h('button', { type: 'button', class: 'linkish', onclick: addSamples }, 'ลองด้วยรูปตัวอย่าง')), h('p', {}, 'ลากรูปมาวาง หรือกด Ctrl+V ก็ได้ รูปทั้งหมดอยู่ในเครื่องของคุณ ไม่มีการอัปโหลด')];
+    out.push(H3('คลังรูปของฉัน'), h('div', { class: 'grid c5' }, [...images].map(([id, im]) => item(art(110, 110, (x, w) => { const k = Math.max(w / im.prev.width, w / im.prev.height); x.drawImage(im.prev, (w - im.prev.width * k) / 2, (w - im.prev.height * k) / 2, im.prev.width * k, im.prev.height * k); }), 'x', ph && ph.img === id, () => useImage(id), 'flat', { 'aria-label': 'ใช้รูปนี้', draggable: true, ondragstart: e => e.dataTransfer.setData('text/mepic', id) }))));
+    if (!ph) return [...out, h('p', { style: 'margin-top:14px' }, 'แตะรูปบนผืนงานเพื่อใส่ฟิลเตอร์และปรับแสงสี')];
+    if (L) out.push(H3('ขอบรูป'), chips(Object.entries(CARDS), L.st || 'none', id => change(() => { L.st = id; }), true), H3('ทรงรูป'), chips(Object.entries(SHAPES), L.mask || 'rect', id => change(() => { L.mask = id; if (!'rect,round,ticket'.includes(id)) { if (L.st !== 'none' && L.st !== 'border') L.st = 'none'; if (id !== 'arch') L.w = L.h = Math.min(L.w, L.h); } }), true));
+    out.push(H3('ฟิลเตอร์'), h('div', { class: 'grid c4' }, Object.entries(FILTERS).map(([id, f]) => item(art(130, 130, (x, w) => { const s = images.get(ph.img).prev, c = mkCanvas(w, w), k = Math.max(w / s.width, w / s.height), y = c.getContext('2d'); y.drawImage(s, (w - s.width * k) / 2, (w - s.height * k) / 2, s.width * k, s.height * k); processInto(c, mixAdj({ f: id, fa: 1, adj: {} })); x.drawImage(c, 0, 0); }), f[0], (ph.f || 'none') === id, () => change(() => { ph.f = id; ph.fa = 1; }), 'flat'))));
+    if (ph.f && ph.f !== 'none') out.push(slider('ความเข้มฟิลเตอร์', 0, 100, (ph.fa ?? 1) * 100, v => { ph.fa = v / 100; }, '%'));
+    out.push(H3('ปรับแต่ง'), slider('ซูม', 100, 600, ph.z * 100, v => { ph.z = v / 100; }, '%'), slider('เอียง', -45, 45, tiltOf(ph), v => { ph.r = Math.round((ph.r || 0) / (Math.PI / 2)) * Math.PI / 2 + v * Math.PI / 180; }, '°'),
+      ...ADJ.map(([k, n, lo]) => slider(n, lo === 0 ? 0 : -100, 100, ph.adj[k] || 0, v => { ph.adj[k] = v; })),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'linkish', onclick: () => { change(() => { for (const p of allPhotos()) { p.f = ph.f; p.fa = ph.fa; p.adj = clone(ph.adj); } }); toast('ใช้กับทุกรูปแล้ว'); } }, 'ใช้สีนี้กับทุกรูป'), h('button', { type: 'button', class: 'linkish', onclick: () => change(() => { Object.assign(ph, { ...newPhoto(ph.img) }); }) }, 'คืนค่าเดิม')));
+    return out;
+  },
+  lay() {
+    const g = LAY_GROUPS.find(g => g[0] === pick.lay), k = doc.H / DW;
+    return [H2('เลย์เอาต์'), H3('สัดส่วนภาพ'), chips(RATIOS.map(r => [r[0], r[3] ? `${r[0]} ${r[3]}` : r[0]]), doc.rt, setRatio, true),
+    h('div', { class: 'box' }, doc.lay ? [slider('ระยะห่างช่อง', 0, 80, doc.gap, v => { doc.gap = v; }), slider('ขอบนอก', 0, 140, doc.mar, v => { doc.mar = v; }), slider('ความมนของมุม', 0, 160, doc.rad, v => { doc.rad = v; })] : h('p', {}, 'กำลังวางรูปแบบอิสระ เลือกเลย์เอาต์ด้านล่างเพื่อกลับเข้าช่อง')),
+    doc.lay && h('button', { type: 'button', class: 'big', onclick: toFree }, icon('free'), 'วางรูปแบบอิสระ'), H3('จำนวนรูป'), chips(LAY_GROUPS.map(g => [g[0], g[1]]), pick.lay, id => { pick.lay = id; renderPanel(true); }, true),
+    h('div', { class: 'grid c4' }, Object.entries(LAYOUTS).filter(([, l]) => g[2](l)).map(([id, l]) => item(art(100, Math.min(170, 100 * k), (x, w, hh) => {
+      const d = { H: DW * hh / w, lay: id, gap: 40, mar: 10, rad: 20, fr: null }; x.scale(w / DW, w / DW); const cs = cellGeom(d), F = ['#a0714a', '#c79c70', '#8a5f41', '#b58660'];
+      cs.forEach((c, i) => { x.save(); x.translate(c.cx, c.cy); x.rotate(c.r); if (c.hole) { x.save(); x.scale(1.2, 1.2); x.fillStyle = '#f4e6cd'; x.fill(c.path); x.restore(); } if (!c.path) { x.fillStyle = '#fffaf0'; x.fill(shapePath(c.st === 'ccircle' ? 'circle' : 'rect', c.w, c.h)); const n = cardInner(c.w, c.h, c.st); x.translate(0, n.y); c.path = shapePath(c.st === 'ccircle' ? 'circle' : 'rect', n.w - 20, n.h - 20); } x.fillStyle = F[i % 4]; x.fill(c.path); x.restore(); });
+    }), 'x', doc.lay === id, () => setLayout(id), '', { 'aria-label': `เลย์เอาต์ ${l.n} รูป แบบ ${id}` })))];
+  },
+  stk() {
+    const L = curLayer(), s = L && L.t === 's' ? L : null, d = s && STICKERS[s.id], own = d && d[0] === 'mascot';
+    return [H2('สติกเกอร์'), s && h('div', { class: 'box' }, !own && [H3('สีหลัก'), swatch((s.c && s.c[0]) || d[2][0], v => { s.c = [v, s.c && s.c[1]]; }), d[2][1] && [H3('สีรอง'), swatch((s.c && s.c[1]) || d[2][1], v => { s.c = [s.c && s.c[0], v]; })]], slider('ความทึบ', 10, 100, (s.o ?? 1) * 100, v => { s.o = v / 100; }, '%'), chips([[false, 'ไม่มีขอบ'], [true, 'ขอบขาวแบบไดคัท']], !!s.out, v => change(() => { s.out = v; }))),
+    chips(Object.entries(STICKER_CATS), pick.stk, id => { pick.stk = id; renderPanel(true); }),
+    h('div', { class: 'grid c4' }, Object.entries(STICKERS).filter(([, v]) => pick.stk === 'all' || v[0] === pick.stk).map(([id, v]) => item(art(150, 150, (x, w) => { const m = v[0] === 'mascot', z = Math.min(w * .94, w * (m ? .8 : .94) / v[1]); drawSticker(x, id, w / 2, w * (m ? .57 : .5), z); }), 'x', false, () => { const n = doc.layers.length; addLayer({ t: 's', id, x: DW * (.5 + ((n * 7) % 5 - 2) * .05), y: doc.H * (.5 + ((n * 3) % 5 - 2) * .04), s: v[0] === 'mascot' ? 290 : 220, r: 0 }); }, '', { 'aria-label': 'สติกเกอร์ ' + id })))];
+  },
+  text() {
+    const L = curLayer(), t = L && L.t === 't' ? L : null; let out = [H2('ข้อความ')];
+    if (t) {
+      const ta = h('textarea', { 'aria-label': 'ข้อความ', oninput: e => { t.txt = e.target.value; loadFont(t.font, t.txt); paint(); }, onchange: () => commit() }); ta.value = t.txt;
+      out.push(ta, H3('ฟอนต์'), h('div', { class: 'chips wrapc' }, FONTS.map(([f, n]) => h('button', { type: 'button', style: `font-family:"${f}",Anuphan`, 'aria-pressed': String(f === t.font), onclick: () => { loadFont(f, t.txt); change(() => { t.font = f; }); } }, n))),
+        chips([['left', 'ชิดซ้าย'], ['center', 'กึ่งกลาง'], ['right', 'ชิดขวา']], t.al || 'center', v => change(() => { t.al = v; })), slider('ขนาด', 16, 400, t.size, v => { t.size = v; }), H3('สีตัวอักษร'), swatch(t.c, v => { t.c = v; }), H3('ขอบตัวอักษร'), swatch(t.sc, v => { t.sc = v; t.sw = t.sw || t.size * .14; }, true), slider('ความหนาขอบ', 0, 60, t.sw || 0, v => { t.sw = v; }), H3('พื้นหลังข้อความ'), swatch(t.bg, v => { t.bg = v; }, true), H3('เงาบล็อก'), swatch(t.sh, v => { t.sh = v; }, true), slider('ความทึบ', 10, 100, (t.o ?? 1) * 100, v => { t.o = v / 100; }, '%'), H3('เปลี่ยนสไตล์'));
+    } else out.push(h('p', {}, 'เลือกสไตล์เพื่อเพิ่มข้อความ แล้วแตะข้อความบนรูปเพื่อแก้'));
+    out.push(h('div', { class: 'grid' }, TEXT_STYLES.map(s => h('button', { type: 'button', class: 'style-btn', 'aria-label': 'สไตล์ ' + s.txt, onclick: () => { const { txt, ...rest } = s; loadFont(s.font, txt); if (t) { const k = t.size / s.size; change(() => { Object.assign(t, { sc: null, sw: 0, bg: null, sh: null, gl: null }, rest, { size: t.size, sw: (s.sw || 0) * k }); }); } else addLayer({ t: 't', txt, x: DW / 2, y: doc.H * .5, r: 0, ...clone(rest) }); } }, art(300, 144, (x, w, hh) => { const b = textBox(s), k = Math.min(1.1, (w - 24) / b.w); x.translate(w / 2, hh / 2); x.scale(k, k); paintText(x, s); }))))); return out;
+  },
+  bg() {
+    const b = doc.bg, set = v => change(() => { doc.bg = v; }), P = b.k === 'pat' && PATTERNS[b.id];
+    const G = [grad(160, '#fbeeda', '#e9cfa6'), grad(135, '#f3c9a5', '#c9776a'), grad(180, '#e8dcc3', '#a3b08a'), grad(135, '#d9b98f', '#8a5f41'), grad(180, '#4a3a4a', '#d99a6c'), grad(160, '#c9483f', '#7a2b28'), grad(180, '#34473f', '#8a9a6b'), grad(135, '#cfdfdc', '#f7f3e8'), grad(120, '#f6e2d8', '#e3c4b7', '#cbb0a8'), grad(180, '#a9ccd2', '#fbeeda')];
+    const sw = (v, on, n) => item(art(130, 130, (x, w) => { x.scale(w / 500, w / 500); drawBg(x, 500, 500, v); }), n || 'x', on, () => set(clone(v)), 'flat', n ? {} : { 'aria-label': 'พื้นหลังไล่สี' });
+    const pt = id => item(art(130, 130, (x, w) => { x.scale(w / 420, w / 420); x.save(); x.beginPath(); x.rect(0, 0, 420, 420); x.clip(); const p = PATTERNS[id]; x.fillStyle = p[1][0]; x.fillRect(0, 0, 420, 420); p[2](x, 420, 420, p[1], 1); x.restore(); }), PATTERNS[id][0], P && b.id === id, () => set({ k: 'pat', id }), 'flat');
+    return [H2('พื้นหลัง'), H3('สีพื้น'), swatch(b.k === 'solid' ? b.c[0] : '', v => { doc.bg = sol(v); }), h('button', { type: 'button', class: 'big', onclick: () => { if (!allPhotos().length) toast('ใส่รูปก่อน แล้วพื้นหลังจะเบลอจากรูปแรก'); set({ k: 'blur' }); } }, icon('photo'), 'เบลอจากรูปของฉัน'),
+    P && [H3('สีของลาย'), P[1].slice(0, 3).map((c, i) => swatch((b.c && b.c[i]) || c, v => { doc.bg.c = P[1].map((d, k) => (k === i ? v : (doc.bg.c || [])[k]) || d); }))], H3('ลวดลาย'), h('div', { class: 'grid c4' }, Object.keys(PATTERNS).map(pt)), H3('ไล่สี'), h('div', { class: 'grid c5' }, G.map(g => sw(g, JSON.stringify(g) === JSON.stringify(b))))];
+  },
+  draw() {
+    return [H2('วาด'), h('p', {}, 'ลากบนรูปได้เลย วาดพลาดกดย้อนกลับได้'), chips([['pen', 'ปากกา'], ['edge', 'ปากกาขอบขาว'], ['marker', 'ไฮไลต์'], ['neon', 'นีออน'], ['dash', 'จุดไข่ปลา']], pen.pen, v => { pen.pen = v; renderPanel(true); }, true), H3('สี'), swatch(pen.c, v => { pen.c = v; }), slider('ขนาดเส้น', 3, 60, pen.sw, v => { pen.sw = v; })];
+  }
+};
+const tiltOf = ph => { const q = Math.PI / 2, r = ph.r || 0; return (r - Math.round(r / q) * q) * 180 / Math.PI; };
+const TEXT_STYLES = [
+  { txt: 'น้องหมีสลิด', size: 90, font: 'Mitr', c: '#6d4a34' }, { txt: 'วันดี ๆ', size: 100, font: 'Itim', c: '#ffffff', sc: '#a0714a', sw: 18 }, { txt: 'Merry Christmas', size: 92, font: 'Pacifico', c: '#c9483f', sc: '#ffffff', sw: 14 }, { txt: 'สวัสดีปีใหม่', size: 92, font: 'Charm', c: '#d9a441', sc: '#5a3a28', sw: 12 },
+  { txt: 'น่ารักจัง', size: 84, font: 'Mali', c: '#fffaf0', bg: '#a0714a' }, { txt: 'HAPPY DAY', size: 110, font: 'Bebas Neue', c: '#fbeeda', sh: '#6d4a34' }, { txt: 'คิดถึงเธอ', size: 92, font: 'Sriracha', c: '#b5472f' }, { txt: 'little moments', size: 100, font: 'Caveat', c: '#3b2a2a' },
+  { txt: 'WEEKEND', size: 90, font: 'Abril Fatface', c: '#3b2a2a' }, { txt: 'อร่อยมาก!', size: 92, font: 'Pattaya', c: '#f0cd72', sc: '#6d4a34', sw: 16, sh: '#6d4a34' }, { txt: 'PIXEL', size: 70, font: 'Press Start 2P', c: '#fbeeda', sh: '#c9483f' }, { txt: 'คืนนี้มีดาว', size: 90, font: 'Mitr', c: '#fff6e4', gl: '#e8924a' },
+  { txt: '25.12.26', size: 70, font: 'Bebas Neue', c: '#e8924a' }, { txt: 'กรุงเทพฯ', size: 90, font: 'Chonburi', c: '#4a6b52' }
+];
+function renderPanel(keep) { const p = $('#panel'), y = p.scrollTop; p.querySelectorAll('.chips').forEach((c, i) => { p['_c' + i] = c.scrollLeft; }); io.disconnect(); p.replaceChildren(...PANELS[tab]().flat(3).filter(Boolean)); p.scrollTop = keep ? y : 0; p.querySelectorAll('.chips').forEach((c, i) => { c.scrollLeft = p['_t'] === tab ? p['_c' + i] || 0 : 0; }); p._t = tab; $('#tabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-current', String(b.dataset.t === tab))); }
+
+/* ---------- fonts ---------- */
+const loadFont = (f, t) => document.fonts.load(`40px "${f}"`, t || 'กA').then(() => { fontTick++; paint(); }).catch(() => { });
+const SAMPLE = 'กขคงจฉชซญณดตถทธนบปผฝพฟภมยรลวศษสหอฮะัาำิีึืุูเแโใไ็่้๊๋์ๆ๑๒๓๔๕๖๗๘๙๐AaBbYyZz0123456789!&?.';
+Promise.all(FONTS.map(([f]) => document.fonts.load(`40px "${f}"`, SAMPLE).catch(() => { }))).then(() => { fontTick++; if (!document.activeElement || document.activeElement.tagName !== 'TEXTAREA') renderPanel(true); paint(); });
+
+/* ---------- save ---------- */
+const out = { size: 1, fmt: 'jpg' }, SIZES = [['พอดีโซเชียล', 1600], ['คมชัด', 2400], ['พิมพ์', 3600]];
+const outScale = () => SIZES[out.size][1] / Math.max(DW, doc.H);
+function openSave() {
+  sel = null; renderCtx(); placeSel(); const p = $('#dlgPrev'), s = Math.min(560 / DW, 460 / doc.H); p.width = DW * s; p.height = doc.H * s; p.style.width = p.width / 2 + 'px'; render(p.getContext('2d'), doc, { scale: s, mode: 'export' }); syncDlg(); $('#doShare').hidden = !navigator.canShare; $('#doCopy').hidden = !window.ClipboardItem; $('#dlg').showModal();
+}
+function syncDlg() {
+  const s = outScale(), n = doc.lay ? LAYOUTS[doc.lay].n - doc.cells.slice(0, LAYOUTS[doc.lay].n).filter(Boolean).length : 0;
+  $('#sizeSeg').replaceChildren(...SIZES.map((z, i) => h('button', { type: 'button', 'aria-pressed': String(i === out.size), onclick: () => { out.size = i; syncDlg(); } }, z[0])));
+  $('#fmtSeg').replaceChildren(...[['jpg', 'JPG ไฟล์เล็ก'], ['png', 'PNG ชัดสุด']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === out.fmt), onclick: () => { out.fmt = k; syncDlg(); } }, t)));
+  $('#dlgNote').textContent = `${Math.round(DW * s)} × ${Math.round(doc.H * s)} พิกเซล ไม่มีลายน้ำ` + (n > 0 ? ` · ยังมี ${n} ช่องที่ไม่ได้ใส่รูป` : '');
+}
+async function makeBlob(fmt) {
+  await Promise.all(doc.layers.filter(l => l.t === 't').map(l => document.fonts.load(`40px "${l.font}"`, l.txt).catch(() => { })));
+  await new Promise(r => setTimeout(r, 30)); const s = outScale(), c = mkCanvas(DW * s, doc.H * s); render(c.getContext('2d'), doc, { scale: s, mode: 'export' });
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('blob')), fmt === 'png' ? 'image/png' : 'image/jpeg', .94));
+}
+async function busy(btn, fn) { const t = btn.textContent; btn.disabled = true; btn.textContent = 'กำลังทำรูป…'; try { await fn(); } catch (e) { if (e && e.name !== 'AbortError') { console.error(e); toast('ทำรูปไม่สำเร็จ ลองเลือกขนาดเล็กลง'); } } btn.disabled = false; btn.textContent = t; }
+const fname = () => `MEPic-${new Date().toISOString().slice(0, 10)}.${out.fmt}`;
+$('#doSave').onclick = e => busy(e.target, async () => { const b = await makeBlob(out.fmt), u = URL.createObjectURL(b), a = h('a', { href: u, download: fname() }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); dirty = false; $('#dlg').close(); toast('บันทึกรูปแล้ว'); });
+$('#doShare').onclick = e => busy(e.target, async () => { const b = await makeBlob(out.fmt), f = new File([b], fname(), { type: b.type }); if (!navigator.canShare({ files: [f] })) return toast('เบราว์เซอร์นี้แชร์รูปไม่ได้ ใช้ดาวน์โหลดแทน'); await navigator.share({ files: [f] }); });
+$('#doCopy').onclick = e => busy(e.target, async () => { await navigator.clipboard.write([new ClipboardItem({ 'image/png': makeBlob('png') })]); toast('คัดลอกรูปแล้ว'); });
+
+/* ---------- boot ---------- */
+$('#undo').append(icon('undo')); $('#redo').append(icon('redo')); $('.sel .del').append(icon('x')); $('.sel .dup').append(icon('dup')); $('.sel .rot').append(icon('rot'));
+$('#undo').onclick = () => step(-1); $('#redo').onclick = () => step(1); $('#save').onclick = openSave;
+$('#reset').onclick = () => { doc = { ...docFromTpl(TEMPLATES[0]), rt: '1:1', H: DW, lay: '4g', gap: 16, mar: 24, rad: 12, bg: sol('#fbeeda'), fr: null, tpl: null }; sel = null; commit(); layoutStage(); setTab('lay'); toast('เริ่มผืนใหม่แล้ว กดย้อนกลับเพื่อเอาของเดิมคืน'); };
+{ const c = $('#logoArt').getContext('2d'); drawSticker(c, 'bearpeek', 35, 45, 72); drawSticker(c, 'tabbypeek', 97, 45, 72); }
+new ResizeObserver(layoutStage).observe($('#fit'));
+addEventListener('beforeunload', e => { if (dirty && images.size) e.preventDefault(); });
+syncTop(); setTab('tpl'); layoutStage();

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MEPic แต่งรูปกับน้องหมีและน้องสลิด</title>
+<meta name="description" content="รวมรูป ใส่กรอบเทศกาล ติดสติกเกอร์น้องหมีและน้องแมวสลิด ใช้ฟรีบนเบราว์เซอร์ รูปไม่ถูกส่งออกจากเครื่อง">
+<meta name="theme-color" content="#fffaf0">
+<meta property="og:title" content="MEPic แต่งรูปกับน้องหมีและน้องสลิด">
+<meta property="og:description" content="กรอบเทศกาล สติกเกอร์ และคอลลาจ ใช้ฟรี รูปอยู่ในเครื่องคุณ">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23a0714a'%3E%3Ccircle cx='22' cy='28' r='17'/%3E%3Ccircle cx='78' cy='28' r='17'/%3E%3Cellipse cx='50' cy='56' rx='43' ry='37'/%3E%3C/g%3E%3Cellipse cx='50' cy='68' rx='18' ry='14' fill='%23fbeeda'/%3E%3Cg fill='%233b2a2a'%3E%3Ccircle cx='34' cy='52' r='4.5'/%3E%3Ccircle cx='66' cy='52' r='4.5'/%3E%3Cellipse cx='50' cy='62' rx='6' ry='4'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Anuphan:wght@400;500;600&family=Bebas+Neue&family=Caveat&family=Charm&family=Chonburi&family=Itim&family=Kanit&family=Mali&family=Mitr:wght@400;500&family=Pacifico&family=Pattaya&family=Press+Start+2P&family=Sriracha&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="logo"><canvas id="logoArt" width="132" height="84" aria-hidden="true"></canvas><span>MEPic</span></h1>
+  <div class="top-tools">
+    <button class="icon" id="undo" aria-label="ย้อนกลับ" title="ย้อนกลับ (Ctrl+Z)"></button>
+    <button class="icon" id="redo" aria-label="ทำซ้ำ" title="ทำซ้ำ (Ctrl+Y)"></button>
+    <button class="ghost" id="reset">เริ่มใหม่</button>
+    <button class="primary" id="save">บันทึกรูป</button>
+  </div>
+</header>
+<main class="app">
+  <nav class="tabs" id="tabs" aria-label="เครื่องมือ"></nav>
+  <section class="panel" id="panel" aria-live="off"></section>
+  <section class="stage" id="stage" aria-label="พื้นที่แต่งรูป">
+    <div class="ctx" id="ctx" role="toolbar" aria-label="คำสั่งของชิ้นที่เลือก"></div>
+    <div class="fit" id="fit">
+      <div class="wrap" id="wrap">
+        <canvas class="peekers" id="peekers" aria-hidden="true"></canvas>
+        <canvas id="cv" tabindex="0" aria-label="รูปที่กำลังแต่ง แตะช่องเพื่อเพิ่มรูป"></canvas>
+        <i class="guide v" id="gv"></i><i class="guide h" id="gh"></i>
+        <div class="sel" id="sel" hidden>
+          <button class="h del" data-h="del" aria-label="ลบ"></button>
+          <button class="h dup" data-h="dup" aria-label="ทำสำเนา"></button>
+          <button class="h rot" data-h="rot" aria-label="ลากเพื่อย่อขยายและหมุน"></button>
+        </div>
+      </div>
+    </div>
+    <div class="drop" id="drop"><b>วางรูปได้เลย</b></div>
+  </section>
+</main>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<dialog id="dlg" aria-labelledby="dlgT">
+  <form method="dialog">
+    <h2 id="dlgT">บันทึกรูป</h2>
+    <canvas id="dlgPrev" aria-hidden="true"></canvas>
+    <fieldset><legend>ขนาด</legend><div class="seg" id="sizeSeg"></div></fieldset>
+    <fieldset><legend>ชนิดไฟล์</legend><div class="seg" id="fmtSeg"></div></fieldset>
+    <p class="note" id="dlgNote"></p>
+    <div class="dlg-act">
+      <button type="button" class="primary" id="doSave">ดาวน์โหลด</button>
+      <button type="button" class="ghost" id="doShare">แชร์</button>
+      <button type="button" class="ghost" id="doCopy">คัดลอกรูป</button>
+      <button class="ghost" value="cancel">ปิด</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+<noscript>MEPic ต้องเปิด JavaScript จึงจะใช้งานได้</noscript>
+<script src="js/art.js"></script>
+<script src="js/mascots.js"></script>
+<script src="js/frames.js"></script>
+<script src="js/layouts.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
