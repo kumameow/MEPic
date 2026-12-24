@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Anuphan:wght@400;500;600&family=Bebas+Neue&family=Caveat&family=Charm&family=Chonburi&family=Itim&family=Kanit&family=Mali&family=Mitr:wght@400;500&family=Pacifico&family=Pattaya&family=Press+Start+2P&family=Sriracha&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <header class="top">
@@ -35,6 +35,7 @@
         <canvas class="peekers" id="peekers" aria-hidden="true"></canvas>
         <canvas id="cv" tabindex="0" aria-label="รูปที่กำลังแต่ง แตะช่องเพื่อเพิ่มรูป"></canvas>
         <i class="guide v" id="gv"></i><i class="guide h" id="gh"></i>
+        <div class="target" id="target" hidden></div>
         <div class="sel" id="sel" hidden>
           <button class="h del" data-h="del" aria-label="ลบ"></button>
           <button class="h dup" data-h="dup" aria-label="ทำสำเนา"></button>
@@ -61,13 +62,24 @@
     </div>
   </form>
 </dialog>
+<dialog id="crop" class="crop" aria-labelledby="cropT">
+  <h2 id="cropT">ครอปและตัดรูป</h2>
+  <div class="seg" id="cropMode"></div>
+  <div class="crop-view"><canvas id="cropCv" aria-label="พื้นที่ครอปรูป"></canvas></div>
+  <p class="note" id="cropNote"></p>
+  <div class="chips" id="cropRatios"></div>
+  <div class="crop-ang"><label for="cropAng">หมุน</label><input type="range" id="cropAng" min="-180" max="180" step="0.5" value="0"><label class="num"><input type="number" id="cropDeg" min="-180" max="180" step="0.5" value="0" aria-label="องศา">°</label><button type="button" class="ghost" id="cropTurn">+90°</button></div>
+  <div class="dlg-act"><button type="button" class="primary" id="cropOk">ใช้รูปที่ครอป</button><button type="button" class="ghost" id="cropReset">คืนรูปเต็ม</button><button type="button" class="ghost" id="cropNo">ยกเลิก</button></div>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
 <noscript>MEPic ต้องเปิด JavaScript จึงจะใช้งานได้</noscript>
-<script src="js/art.js"></script>
-<script src="js/mascots.js"></script>
-<script src="js/frames.js"></script>
-<script src="js/layouts.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/app.js"></script>
+<script src="js/art.js?v=2"></script>
+<script src="js/mascots.js?v=2"></script>
+<script src="js/frames.js?v=2"></script>
+<script src="js/layouts.js?v=2"></script>
+<script src="js/engine.js?v=2"></script>
+<script src="js/app.js?v=2"></script>
+<script src="js/crop.js?v=2"></script>
+<script src="js/boot.js?v=2"></script>
 </body>
 </html>

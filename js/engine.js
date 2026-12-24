@@ -67,7 +67,7 @@ function processInto(cv, A) {
     }
   }
   x.putImageData(im, 0, 0);
-  if (A.sf > 0) { const b = shrink(cv, 90); x.save(); x.globalAlpha = A.sf / 100 * .5; x.drawImage(b, 0, 0); x.globalCompositeOperation = 'screen'; x.globalAlpha = A.sf / 100 * .16; x.drawImage(b, 0, 0); x.restore(); }
+  if (A.sf > 0) { const b = shrink(cv, 90); x.save(); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = A.sf / 100 * .5; x.drawImage(b, 0, 0); x.restore(); }
   return cv;
 }
 const procCache = new Map();
@@ -106,7 +106,7 @@ function paintPhoto(x, ph, w, h, path, opt) {
     if (!src) src = photoSource(ph, opt.export ? iw * f.k * RS : 0);
     x.save(); x.translate(f.X, f.Y); x.rotate(ph.r || 0); if (ph.fx || ph.fy) x.scale(ph.fx ? -1 : 1, ph.fy ? -1 : 1);
     x.imageSmoothingQuality = 'high'; x.drawImage(src, -iw * f.k / 2, -ih * f.k / 2, iw * f.k, ih * f.k); x.restore();
-    const v = ph.demo != null ? 0 : mixAdj(ph).v;
+    const v = ph.demo != null || im.poly ? 0 : mixAdj(ph).v;
     if (v > 0) { const g = x.createRadialGradient(0, 0, Math.min(w, h) * .3, 0, 0, Math.hypot(w, h) / 2); g.addColorStop(0, '#1a0f0800'); g.addColorStop(1, `rgba(26,15,8,${v / 100 * .85})`); x.fillStyle = g; x.fillRect(-w / 2, -h / 2, w, h); }
   }
   x.restore();
@@ -118,7 +118,7 @@ function paintEmpty(x, w, h, path) {
 }
 
 /* ---------- photo cards (used by scrapbook slots and free photos) ---------- */
-const CARDS = { none: 'ไม่มีขอบ', border: 'ขอบขาว', polaroid: 'โพลารอยด์', tape: 'ติดเทป', stamp: 'แสตมป์', shadow: 'เงานุ่ม', ccircle: 'วงกลมขอบขาว' };
+const CARDS = { none: 'ไม่มีขอบ', border: 'ขอบขาว', polaroid: 'โพลารอยด์', tape: 'ติดเทป', stamp: 'แสตมป์', shadow: 'เงานุ่ม', ccircle: 'วงกลมขอบขาว', cut: 'ขอบขาวตามรอยตัด' };
 function cardInner(w, h, st) {
   const m = Math.min(w, h);
   if (st === 'polaroid') return { w: w - m * .12, h: h - m * .26, y: -m * .07 };
@@ -126,7 +126,11 @@ function cardInner(w, h, st) {
   if (st === 'stamp') return { w: w - m * .16, h: h - m * .16, y: 0 };
   return { w, h, y: 0 };
 }
-function paintCard(x, w, h, st, mask, inner) {
+function paintCard(x, w, h, st, mask, inner, ph) {
+  if (st === 'cut') {
+    const im = ph && images.get(ph.img); if (!im || !im.poly) st = 'none';
+    else { const m = Math.min(w, h), a = im.poly.map(p => [p[0] * w * (ph.fx ? -1 : 1), p[1] * h]), p = cutPath(a); x.save(); x.shadowColor = '#3b241550'; x.shadowBlur = m * .05 * RS; x.shadowOffsetY = m * .02 * RS; x.lineJoin = 'round'; x.lineWidth = m * .07; x.strokeStyle = x.fillStyle = '#fffcf4'; x.stroke(p); x.restore(); return inner(w, h, shapePath('rect', w, h)); }
+  }
   const n = cardInner(w, h, st), m = Math.min(w, h), sh = (b, o) => { x.shadowColor = '#3b241540'; x.shadowBlur = b * RS; x.shadowOffsetY = o * RS; };
   if (st === 'ccircle') mask = 'circle';
   x.save();
@@ -141,6 +145,18 @@ function paintCard(x, w, h, st, mask, inner) {
   if (st === 'tape') drawSticker(x, 'tape', 0, -h / 2, Math.min(w * .4, 190), -.05, ['#e8c88ac8']);
 }
 
+/* ---------- stacked frames ----------
+   doc.frs runs from the outermost frame inwards; each one sits in the window of the previous one.
+   `over` frames are laid across the whole picture instead, `in` shrinks a frame by a percentage. */
+const frList = doc => doc.frs || (doc.fr ? [doc.fr] : []);
+function frameStack(doc) {
+  const full = { x: 0, y: 0, w: DW, h: doc.H }, list = []; let r = full, pad = false;
+  for (const f of frList(doc)) {
+    const q = f.over ? full : r, i = Math.min(q.w, q.h) * (f.in || 0) / 100, b = { x: q.x + i, y: q.y + i, w: q.w - i * 2, h: q.h - i * 2 }; list.push({ f, b });
+    if (!f.over) { const p = framePad(f.id, b.w, b.h); if (i || p.some(Boolean)) pad = true; r = { x: b.x + p[3], y: b.y + p[0], w: b.w - p[1] - p[3], h: b.h - p[0] - p[2] }; }
+  }
+  return { list: [...list.filter(l => !l.f.over).reverse(), ...list.filter(l => l.f.over)], inner: r, pad };
+}
 /* ---------- layout geometry ---------- */
 function insetPoly(pts, offs) {
   let A = 0; const n = pts.length; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; A += a[0] * b[1] - b[0] * a[1]; }
@@ -154,7 +170,7 @@ function cellGeom(doc) {
     const k = Math.min(1, (H / DW) / lay.dr);
     return lay.cells.map(c => ({ cx: c.x * DW, cy: c.y * H, w: c.w * DW * k, h: c.h * DW * k, r: c.r, st: c.st }));
   }
-  const p = framePad(doc.fr && doc.fr.id, DW, H), m = doc.mar, x0 = p[3] + m - (p[3] ? 1 : 0), y0 = p[0] + m - (p[0] ? 1 : 0), W1 = Math.max(20, DW - x0 - p[1] - m + (p[1] ? 1 : 0)), H1 = Math.max(20, H - y0 - p[2] - m + (p[2] ? 1 : 0)), g = doc.gap / 2;
+  const { inner: q, pad } = frameStack(doc), e = pad ? 1 : 0, m = doc.mar, x0 = q.x + m - e, y0 = q.y + m - e, W1 = Math.max(20, q.w - m * 2 + e * 2), H1 = Math.max(20, q.h - m * 2 + e * 2), g = doc.gap / 2;
   return lay.cells.map(c => {
     if (c.p) {
       const n = c.p.length, edge = c.p.map((a, i) => { const b = c.p[(i + 1) % n]; return [0, 1].some(k => (Math.abs(a[k]) < 1e-3 && Math.abs(b[k]) < 1e-3) || (Math.abs(a[k] - 1) < 1e-3 && Math.abs(b[k] - 1) < 1e-3)) ? 0 : g; });
@@ -199,7 +215,7 @@ function paintLayer(x, L, opt) {
   if (L.t === 's') drawSticker(x, L.id, 0, 0, L.s, 0, L.c, L.out, L.fx);
   else if (L.t === 't') paintText(x, L);
   else if (L.t === 'd') { x.scale(L.k, L.k); paintStroke(x, L); }
-  else paintCard(x, L.w, L.h, L.st, L.mask, (w, h, p) => paintPhoto(x, L.ph, w, h, p, opt));
+  else paintCard(x, L.w, L.h, L.st, L.mask, (w, h, p) => paintPhoto(x, L.ph, w, h, p, opt), L.ph);
   x.restore();
 }
 function paintStroke(x, L) {
@@ -240,9 +256,10 @@ function render(x, doc, opt) {
     c.restore();
   });
   if (holes) { x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(cc, 0, 0); x.setTransform(S, 0, 0, S, 0, 0); }
-  if (doc.fr) {
-    const f = c => { c.setTransform(S, 0, 0, S, 0, 0); drawFrame(c, DW, H, doc.fr); };
-    if (live) { const c = cached('fr', JSON.stringify(doc.fr) + pw + 'x' + ph + fontTick, pw, ph, f); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(c, 0, 0); } else f(x);
+  const frs = frList(doc);
+  if (frs.length) {
+    const f = c => { for (const { f, b } of frameStack(doc).list) { c.setTransform(S, 0, 0, S, b.x * S, b.y * S); drawFrame(c, b.w, b.h, f); } };
+    if (live) { const c = cached('fr', JSON.stringify(frs) + pw + 'x' + ph + fontTick, pw, ph, f); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(c, 0, 0); } else f(x);
     x.setTransform(S, 0, 0, S, 0, 0);
   }
   for (const L of doc.layers) paintLayer(x, L, opt);
