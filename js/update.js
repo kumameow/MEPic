@@ -5,10 +5,11 @@ const APP_V = +(document.querySelector('script[src*="js/update.js"]').src.match(
 let upNew = null, upLast = 0, upHide = 0, upBusy = false;
 const upFrom = +(new URLSearchParams(location.search).get('u') || 0); // set while arriving from an update
 if (upFrom) history.replaceState(null, '', location.pathname);
-const upInfo = async () => { const r = await fetch('version.json', { cache: 'no-store' }); if (!r.ok) throw new Error('version ' + r.status); return r.json(); };
+const upInfo = async () => { const r = await fetch('version.json', { cache: 'no-store' }); if (!r.ok) throw new Error('version ' + r.status); const i = await r.json(), at = Date.parse(r.headers.get('last-modified')), now = Date.parse(r.headers.get('date')) || Date.now(); i.settling = now - at < 18e4; return i; }; // the host publishes files one by one: leave a new release alone for 3 minutes
 const upIdle = () => !images.size && !dirty && !document.querySelector('dialog[open]');
 async function upCheck(force) {
   if (!force && Date.now() - upLast < 6e4) return; upLast = Date.now(); const i = await upInfo();
+  if (i.v > APP_V && i.settling) { setTimeout(() => upCheck(true).catch(() => { }), 2e5); return i; }
   if (i.v > APP_V) { upNew = i; if (upFrom < i.v && !force && upIdle()) return upApply(); upBar(); } else { upNew = null; upBar(); } return i;
 }
 function upBar() { const b = $('#upBar'); b.hidden = !upNew || upHide >= upNew.v; }
@@ -27,12 +28,12 @@ const upMonth = m => new Date(m + '-15T00:00:00').toLocaleDateString('th-TH', { 
 async function openLog() {
   const D = $('#log'), B = $('#logBody'); B.replaceChildren(h('p', { class: 'note' }, 'กำลังโหลด…')); if (!D.open) openDlg(D);
   try {
-    const i = await upInfo(), fresh = i.v > APP_V; if (fresh) { upNew = i; upBar(); }
+    const i = await upInfo(), fresh = i.v > APP_V && !i.settling; if (fresh) { upNew = i; upBar(); }
     B.replaceChildren(...i.log.map(g => h('section', {}, h('h3', {}, upMonth(g.m)), h('ul', {}, g.items.map(t => h('li', {}, t)))))); $('#logUp').hidden = !fresh;
   } catch { B.replaceChildren(h('p', { class: 'note' }, 'ต่ออินเทอร์เน็ตเพื่ออ่านบันทึกอัปเดต')); $('#logUp').hidden = true; }
 }
 async function upManual(e) {
-  const b = e.target; b.disabled = true; try { const i = await upCheck(true); if (i.v > APP_V) { upHide = 0; upBar(); $('#settings').close(); openLog(); } else toast('ใช้รุ่นล่าสุดอยู่แล้ว'); } catch { toast('เช็กไม่ได้ ลองใหม่เมื่อมีอินเทอร์เน็ต'); } b.disabled = false;
+  const b = e.target; b.disabled = true; try { const i = await upCheck(true); if (i.v > APP_V && i.settling) toast('รุ่นใหม่กำลังมา ลองอีกครั้งในไม่กี่นาที'); else if (i.v > APP_V) { upHide = 0; upBar(); $('#settings').close(); openLog(); } else toast('ใช้รุ่นล่าสุดอยู่แล้ว'); } catch { toast('เช็กไม่ได้ ลองใหม่เมื่อมีอินเทอร์เน็ต'); } b.disabled = false;
 }
 function initUpdate() {
   $('#upGo').onclick = $('#logUp').onclick = upApply; $('#upRead').onclick = openLog; $('#logClose').onclick = () => $('#log').close(); $('#upLater').append(icon('x')); $('#upLater').onclick = () => { upHide = upNew ? upNew.v : 0; upBar(); };
