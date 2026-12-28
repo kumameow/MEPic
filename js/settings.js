@@ -26,7 +26,7 @@ async function installApp() {
 function syncInstall() { $('#install').hidden = !installEvt || standalone(); if ($('#settings').open) renderSettings(); }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; syncInstall(); });
 addEventListener('appinstalled', () => { installEvt = null; syncInstall(); toast('ติดตั้ง MEPic แล้ว เปิดจากไอคอนบนหน้าจอได้เลย'); });
-const howInstall = () => isIOS() ? 'บน iPhone และ iPad: แตะปุ่มแชร์ของ Safari แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"' : /Android/.test(navigator.userAgent) ? 'แตะเมนู ⋮ ของ Chrome แล้วเลือก "เพิ่มลงในหน้าจอหลัก" หรือ "ติดตั้งแอป"' : 'ใน Chrome หรือ Edge: กดไอคอนติดตั้งท้ายช่องที่อยู่เว็บ หรือเมนู ⋮ แล้วเลือก "ติดตั้ง MEPic" ส่วน Safari บน Mac: เมนู ไฟล์ > เพิ่มไปยัง Dock';
+const howInstall = () => inApp ? 'ติดตั้งจากในแอปแชทไม่ได้ ให้เปิด MEPic ในเบราว์เซอร์ก่อน' : isIOS() ? 'บน iPhone และ iPad: แตะปุ่มแชร์ของ Safari แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"' : /Android/.test(navigator.userAgent) ? 'แตะเมนู ⋮ ของ Chrome แล้วเลือก "เพิ่มลงในหน้าจอหลัก" หรือ "ติดตั้งแอป"' : 'ใน Chrome หรือ Edge: กดไอคอนติดตั้งท้ายช่องที่อยู่เว็บ หรือเมนู ⋮ แล้วเลือก "ติดตั้ง MEPic" ส่วน Safari บน Mac: เมนู ไฟล์ > เพิ่มไปยัง Dock';
 
 /* ---------- offline copy ---------- */
 async function offline(on) {
@@ -43,7 +43,8 @@ function openSettings() { renderSettings(); if (!$('#settings').open) openDlg($(
 function renderSettings() {
   const sizeOut = h('small', {}, 'กำลังคำนวณ…'), B = $('#setBody'), y = $('#settings').scrollTop;
   B.replaceChildren(
-    h('div', { class: 'install-card' }, h('img', { src: 'icons/icon-192.png', alt: '' }), h('div', {}, h('b', {}, standalone() ? 'กำลังใช้แบบแอปอยู่' : 'ติดตั้ง MEPic เป็นแอป'), h('p', { id: 'installHow' }, standalone() ? 'เปิดจากไอคอนบนหน้าจอได้ทุกเมื่อ' : installEvt ? 'มีไอคอนบนเดสก์ท็อปหรือหน้าจอมือถือ เปิดเต็มจอเหมือนแอป' : howInstall()), installEvt && !standalone() && h('button', { type: 'button', class: 'primary', onclick: installApp }, 'ติดตั้งแอป'))),
+    h('div', { class: 'install-card' }, h('img', { src: 'icons/icon-192.png', alt: '' }), h('div', {}, h('b', {}, standalone() ? 'กำลังใช้แบบแอปอยู่' : 'ติดตั้ง MEPic เป็นแอป'), h('p', { id: 'installHow' }, standalone() ? 'เปิดจากไอคอนบนหน้าจอได้ทุกเมื่อ' : installEvt ? 'มีไอคอนบนเดสก์ท็อปหรือหน้าจอมือถือ เปิดเต็มจอเหมือนแอป' : howInstall()), installEvt && !standalone() && h('button', { type: 'button', class: 'primary', onclick: installApp }, 'ติดตั้งแอป'), inApp && h('button', { type: 'button', class: 'primary', onclick: () => { $('#settings').close(); openInApp(); } }, 'ดูวิธีเปิด'))),
+    setRow('วิธีใช้', 'เปิดจากแอปแชท ติดตั้ง และแต่งรูป', h('button', { type: 'button', class: 'soft', onclick: () => { $('#settings').close(); openGuide(); } }, 'อ่าน')),
     H3('อัปเดต'), setRow('รุ่นใหม่', 'แอปเช็กให้เองทุกครั้งที่เปิด', h('button', { type: 'button', class: 'soft', onclick: upManual }, 'เช็กตอนนี้')), setRow('บันทึกอัปเดต', 'ล่าสุดมีอะไรใหม่บ้าง', h('button', { type: 'button', class: 'soft', onclick: openLog }, 'อ่าน')),
     H3('หน้าตา'), setRow('ธีม', null, segs([['auto', 'ตามเครื่อง'], ['light', 'สว่าง'], ['dark', 'มืด']], prefs.theme, v => setPref('theme', v))), setRow('น้องหมีกับน้องสลิดเกาะขอบรูป', null, check(prefs.pals, v => setPref('pals', v), 'แสดงมาสคอตเกาะขอบรูป')), 'vibrate' in navigator && setRow('สั่นเบา ๆ ตอนกดค้างลาก', null, check(prefs.buzz, v => setPref('buzz', v), 'สั่นตอนลาก')),
     H3('ค่าเริ่มต้นตอนบันทึกรูป'), setRow('ขนาด', null, segs(SIZES.map((s, i) => [i, s[0]]), prefs.size, v => setPref('size', v))), setRow('ชนิดไฟล์', null, segs([['jpg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP']], prefs.fmt, v => setPref('fmt', v))), setRow('คุณภาพ JPG และ WebP', null, segs([[.85, 'เล็ก'], [.94, 'ดี'], [1, 'สูงสุด']], prefs.q, v => setPref('q', v))),
@@ -55,8 +56,8 @@ function renderSettings() {
 /* ---------- privacy ---------- */
 function setConsent(v) {
   try { localStorage.setItem('mepic.consent', v); } catch { }
-  if (v === 'all') { store.set('prefs', { ...prefs }); if (store.mem.recipes) store.set('recipes', store.mem.recipes); offline(true); }
-  else { const r = store.mem.recipes || null; try { for (const k of ['prefs', 'recipes']) localStorage.removeItem('mepic.' + k); } catch { } if (r) store.mem.recipes = r; offline(false); }
+  if (v === 'all') { store.set('prefs', { ...prefs }); for (const k of ['recipes', 'inapp']) if (store.mem[k]) store.set(k, store.mem[k]); offline(true); }
+  else { const r = store.mem.recipes || null; try { for (const k of ['prefs', 'recipes', 'inapp']) localStorage.removeItem('mepic.' + k); } catch { } if (r) store.mem.recipes = r; offline(false); }
   if ($('#settings').open) renderSettings();
 }
 function openPrivacy() {
@@ -71,5 +72,5 @@ function openPrivacy() {
 function initSettings() {
   $('#gear').append(icon('gear')); $('#gear').onclick = openSettings; $('#setClose').onclick = () => $('#settings').close(); $('#install').onclick = installApp; darkMq.addEventListener('change', applyPrefs); applyPrefs(); syncInstall();
   $('#privacy').addEventListener('cancel', e => { if (!store.raw('consent') && !$('#privacy')._asked) { e.preventDefault(); } });
-  if (store.ok()) offline(true); else if (!store.raw('consent')) openPrivacy();
+  if (store.ok()) offline(true); // the first-visit notice is opened by initGuide
 }

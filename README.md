@@ -47,8 +47,11 @@
 | `js/studio.js` | หน้าจอแต่งรูปแบบโปร |
 | `js/settings.js`, `sw.js`, `manifest.webmanifest` | ตั้งค่า ความยินยอม ติดตั้งแอป และออฟไลน์ |
 | `js/update.js`, `version.json` | เช็กรุ่นใหม่ อัปเดต และบันทึกอัปเดต |
+| `js/guide.js` | วิธีใช้ และคำแนะนำเมื่อเปิดจากแอปแชท |
 | `js/app.js`, `js/boot.js` | หน้าจอแก้ไข |
 | `js/crop.js` | ครอปและตัดรูป |
 | `tests/sheet.html` | หน้ารวมดู asset ทั้งหมด เช่น `?frames=0-20` `?stk=0-80` `?tpl=0-26` |
+
+ส่งลิงก์ใน LINE ให้ใช้ `https://kumameow.github.io/MEPic/?openExternalBrowser=1` จะเปิดในเบราว์เซอร์ให้เลย
 
 เวลาออกรุ่นใหม่ รัน `python tools/release.py "สิ่งที่เปลี่ยน"` เพื่อเพิ่มเลขรุ่นใน `index.html`, `sw.js` และ `version.json` ให้ตรงกัน พร้อมเพิ่มบันทึกอัปเดตของเดือนนั้น แอปที่ติดตั้งไว้เทียบเลขใน `version.json` เพื่อรู้ว่ามีรุ่นใหม่

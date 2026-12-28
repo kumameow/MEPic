@@ -400,7 +400,7 @@ async function makeBlob(fmt) {
 }
 async function busy(btn, fn) { const t = btn.textContent; btn.disabled = true; btn.textContent = 'กำลังทำรูป…'; try { await fn(); } catch (e) { if (e && e.name !== 'AbortError') { console.error(e); toast('ทำรูปไม่สำเร็จ ลองเลือกขนาดเล็กลง'); } } btn.disabled = false; btn.textContent = t; }
 const fname = b => `MEPic-${new Date().toISOString().slice(0, 10)}.${{ 'image/png': 'png', 'image/webp': 'webp' }[b.type] || 'jpg'}`;
-$('#doSave').onclick = e => busy(e.target, async () => { const b = await makeBlob(out.fmt), u = URL.createObjectURL(b), a = h('a', { href: u, download: fname(b) }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); dirty = false; $('#dlg').close(); toast('บันทึกรูปแล้ว'); });
+$('#doSave').onclick = e => busy(e.target, async () => { const b = await makeBlob(out.fmt); if (inApp) { $('#dlg').close(); return inAppSave(b); } const u = URL.createObjectURL(b), a = h('a', { href: u, download: fname(b) }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); dirty = false; $('#dlg').close(); toast('บันทึกรูปแล้ว'); });
 $('#doShare').onclick = e => busy(e.target, async () => { const b = await makeBlob(out.fmt), f = new File([b], fname(b), { type: b.type }); if (!navigator.canShare({ files: [f] })) return toast('เบราว์เซอร์นี้แชร์รูปไม่ได้ ใช้ดาวน์โหลดแทน'); await navigator.share({ files: [f] }); });
 $('#doCopy').onclick = e => busy(e.target, async () => { await navigator.clipboard.write([new ClipboardItem({ 'image/png': makeBlob('png') })]); toast('คัดลอกรูปแล้ว'); });
 
