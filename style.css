@@ -186,3 +186,5 @@ dialog.settings, dialog.privacy { width: min(520px, calc(100vw - 20px)); } .set 
 @media (max-width: 430px) { #reset { display: none; } .icon { width: 40px; } }
 dialog:focus-visible { outline: 0; }
 @media (min-width: 901px) { .st-body .chips { flex-wrap: wrap; overflow: visible; } }
+.up-bar { position: fixed; top: 64px; left: 50%; translate: -50% 0; z-index: 40; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 20px); padding: 6px 6px 6px 18px; border-radius: 18px; background: var(--paper); border: 1.5px solid var(--caramel); box-shadow: 0 8px 26px #3d2a1e33; font-weight: 600; font-size: 15px; white-space: nowrap; } .up-bar[hidden] { display: none; } .up-bar .linkish { padding: 8px 0; font-size: 14px; font-weight: 500; } .up-bar .primary { padding: 9px 16px; }
+#logBody ul { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 15px; } #logBody h3 { font-size: 16px; }
