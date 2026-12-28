@@ -29,38 +29,98 @@ const FILTERS = {
   sepia: ['ซีเปีย', { bw: 1, c: 4, fd: 14, tone: [[66, 40, 22], [255, 234, 200], .85] }],
   bw: ['ขาวดำ', { bw: 1, c: 14 }],
   noir: ['ขาวดำเข้ม', { bw: 1, c: 44, v: 40, g: 18 }],
-  silver: ['เงิน', { bw: 1, b: 10, c: -4, fd: 20 }]
+  silver: ['เงิน', { bw: 1, b: 10, c: -4, fd: 20 }],
+  glass: ['ผิวกระจก', { ex: 8, hi: -14, sh: 22, vi: 14, gl: 26, t: 5, w: -3 }],
+  milk: ['นมสด', { ex: 14, c: -12, vi: -10, w: 4, fd: 14, gl: 18, bl: 14 }],
+  seoul: ['โซล', { ex: 10, c: 4, w: -10, t: 8, vi: 10, sh: 18, fd: 8 }],
+  tokyo: ['โตเกียว', { b: 6, c: -10, w: -14, t: -8, s: -12, fd: 20, g: 10 }],
+  bkk: ['กรุงเทพทองคำ', { w: 30, t: 6, c: 12, vi: 24, sta: 16, sth: 62, hta: 22, hth: 11 }],
+  teal: ['ทีลแอนด์ออเรนจ์', { c: 16, vi: 20, sta: 34, sth: 52, hta: 30, hth: 8 }],
+  cine: ['ภาพยนตร์', { c: 14, s: -12, hi: -18, sh: 14, bl: 10, sta: 26, sth: 56, hta: 16, hth: 10, v: 22 }],
+  gold: ['โกลเดนอาวร์', { ex: 6, w: 38, vi: 18, gl: 22, hta: 26, hth: 11, hi: -10 }],
+  matcha: ['มัทฉะ', { b: 6, s: -14, t: -16, fd: 16, hta: 14, hth: 20 }],
+  sakura: ['ซากุระ', { ex: 10, t: 24, s: -4, fd: 12, gl: 16, hta: 16, hth: 94 }],
+  lilac: ['ไลแลค', { ex: 6, t: 14, w: -16, fd: 14, sta: 22, sth: 74, hta: 14, hth: 82 }],
+  pop: ['ป๊อปอาร์ต', { c: 26, vi: 50, cl: 24, sp: 16 }],
+  hdr: ['คมทุกมิติ', { hi: -40, sh: 40, cl: 46, vi: 20, sp: 12 }],
+  haze: ['ตัดหมอก', { dh: 46, vi: 12, cl: 14 }],
+  night: ['ไฟกลางคืน', { ex: 8, hi: -24, sh: 22, c: 14, vi: 20, w: -14, sta: 24, sth: 66, gl: 20 }],
+  kodak: ['ฟิล์มอุ่น', { c: 8, w: 18, vi: 12, fd: 12, g: 20, hta: 18, hth: 12, sta: 10, sth: 44 }],
+  fuji: ['ฟิล์มเขียว', { c: 6, w: -4, t: -12, vi: 10, fd: 14, g: 20, sta: 16, sth: 42, hta: 8, hth: 16 }],
+  expired: ['ฟิล์มหมดอายุ', { fd: 34, c: -6, t: 14, g: 40, v: 20, sta: 34, sth: 78, hta: 24, hth: 13 }],
+  dream: ['ในฝัน', { ex: 8, sf: 30, gl: 48, c: -8, vi: 8 }],
+  mono: ['ขาวดำนุ่ม', { bw: 1, ex: 6, c: -6, fd: 12, g: 10, gl: 14 }]
 };
-const ADJ = [['b', 'ความสว่าง'], ['c', 'คอนทราสต์'], ['s', 'ความอิ่มสี'], ['w', 'อุณหภูมิสี'], ['t', 'โทนชมพู–เขียว'], ['hi', 'ไฮไลต์'], ['sh', 'เงา'], ['fd', 'เฟด', 0], ['sf', 'เนียนนุ่ม', 0], ['sp', 'คมชัด', 0], ['g', 'เกรนฟิล์ม', 0], ['v', 'ขอบมืด', 0]];
+const ADJ = [['b', 'ความสว่าง'], ['c', 'คอนทราสต์'], ['s', 'ความอิ่มสี'], ['w', 'อุณหภูมิสี'], ['t', 'โทนชมพู–เขียว'], ['hi', 'ไฮไลต์'], ['sh', 'เงา'], ['fd', 'เฟด', 0], ['sf', 'เนียนนุ่ม', 0], ['sp', 'คมชัด', 0], ['g', 'เกรนฟิล์ม', 0], ['v', 'ขอบมืด', 0],
+  ['ex', 'แสงโดยรวม'], ['wh', 'จุดขาว'], ['bl', 'จุดดำ'], ['dh', 'ตัดหมอก'], ['vi', 'สีสดแบบถนอมผิว'], ['cl', 'มิติ'], ['gl', 'แสงฟุ้ง', 0], ['sta', 'ย้อมเงา', 0], ['sth', 'เฉดสีเงา', 0], ['hta', 'ย้อมไฮไลต์', 0], ['hth', 'เฉดสีไฮไลต์', 0]];
+const ADJ_BASIC = ADJ.slice(0, 12);
+const HUES = [['r', 'แดง', 0, '#d9483f'], ['o', 'ส้ม/ผิว', 28, '#e8923a'], ['y', 'เหลือง', 55, '#e8c93a'], ['g', 'เขียว', 115, '#5aa552'], ['a', 'ฟ้าอมเขียว', 175, '#3fae9f'], ['b', 'น้ำเงิน', 220, '#4478c9'], ['p', 'ม่วง', 270, '#8a5fc0'], ['m', 'ชมพู', 320, '#d45f9f']];
+const CURVE0 = [[0, 0], [1, 1]];
+function curveLut(pts) { // monotone cubic through the points, 0..1 → 0..1
+  const p = [...pts].sort((a, b) => a[0] - b[0]), n = p.length, d = [], m = [], o = new Float32Array(1025);
+  for (let i = 0; i < n - 1; i++) d[i] = (p[i + 1][1] - p[i][1]) / Math.max(1e-4, p[i + 1][0] - p[i][0]);
+  m[0] = d[0]; m[n - 1] = d[n - 2]; for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 2 / (1 / d[i - 1] + 1 / d[i]);
+  for (let k = 0, i = 0; k < 1025; k++) { const x = k / 1024; if (x <= p[0][0]) { o[k] = p[0][1]; continue; } if (x >= p[n - 1][0]) { o[k] = p[n - 1][1]; continue; } while (x > p[i + 1][0]) i++; const h = p[i + 1][0] - p[i][0], t = (x - p[i][0]) / h, a = t * t * (3 - 2 * t); o[k] = Math.max(0, Math.min(1, p[i][1] * (1 - a) + p[i + 1][1] * a + h * t * (1 - t) * ((1 - t) * m[i] - t * m[i + 1]))); }
+  return o;
+}
+const isCurve = c => c && Object.values(c).some(p => p && JSON.stringify(p) !== JSON.stringify(CURVE0));
+function hueLut(hsl) { // per degree: hue shift (deg), saturation gain, lightness shift
+  const o = new Float32Array(361 * 3), H = HUES.map(h => h[2]);
+  for (let d = 0; d <= 360; d++) { let i = H.length - 1; for (let k = 0; k < H.length; k++) if (d >= H[k]) i = k; const j = (i + 1) % H.length, span = (H[j] - H[i] + 360) % 360, t0 = ((d - H[i] + 360) % 360) / span, t = t0 * t0 * (3 - 2 * t0), A = hsl[HUES[i][0]] || [0, 0, 0], B = hsl[HUES[j][0]] || [0, 0, 0]; o[d * 3] = (A[0] * (1 - t) + B[0] * t) * .45; o[d * 3 + 1] = (A[1] * (1 - t) + B[1] * t) / 100; o[d * 3 + 2] = (A[2] * (1 - t) + B[2] * t) / 100; }
+  return o;
+}
+const hue2rgb = h => { const f = n => { const k = (n + h / 30) % 12; return 255 * (.5 - .5 * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; };
 
 function mixAdj(ph) {
   const f = (FILTERS[ph.f] || FILTERS.none)[1], k = ph.fa == null ? 1 : ph.fa, o = {};
   for (const [key] of ADJ) o[key] = Math.max(-100, Math.min(100, (f[key] || 0) * k + ((ph.adj && ph.adj[key]) || 0)));
+  const a = ph.adj || {}; for (const q of ['st', 'ht']) { const own = a[q + 'a'] || 0, base = (f[q + 'a'] || 0) * k; o[q + 'a'] = Math.min(100, own + base); o[q + 'h'] = own ? a[q + 'h'] || 0 : f[q + 'h'] || 0; }
+  if (a.hsl && Object.values(a.hsl).some(v => v.some(Boolean))) o.hsl = a.hsl; if (isCurve(a.cur)) o.cur = a.cur;
   if (f.bw) o.bw = k; if (f.tone) o.tone = [f.tone[0], f.tone[1], f.tone[2] * k];
   return o;
 }
-const isPlain = A => !A.bw && !A.tone && ADJ.every(([k]) => k === 'v' || !A[k]);
+const isPlain = A => !A.bw && !A.tone && !A.hsl && !A.cur && ADJ.every(([k]) => k === 'v' || k === 'sth' || k === 'hth' || !A[k]);
 function shrink(src, w) { // smooth downscale + upscale = cheap blur that looks the same at any size
   const h = Math.max(1, src.height * w / src.width), a = mkCanvas(w, h), x = a.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, a.width, a.height);
   const b = mkCanvas(src.width, src.height), y = b.getContext('2d', { willReadFrequently: true }); y.imageSmoothingQuality = 'high'; y.drawImage(a, 0, 0, b.width, b.height); return b;
 }
 function processInto(cv, A) {
-  const x = cv.getContext('2d', { willReadFrequently: true }), W = cv.width, H = cv.height;
-  const sharp = A.sp > 0 ? shrink(cv, Math.min(W * .6, 620)).getContext('2d').getImageData(0, 0, W, H).data : null;
+  const x = cv.getContext('2d', { willReadFrequently: true }), W = cv.width, H = cv.height, px = c => c.getContext('2d').getImageData(0, 0, W, H).data;
+  const sharp = A.sp > 0 ? px(shrink(cv, Math.min(W * .6, 620))) : null, wide = A.cl ? px(shrink(cv, 48)) : null;
   const im = x.getImageData(0, 0, W, H), d = im.data, lut = [new Float32Array(256), new Float32Array(256), new Float32Array(256)];
   const gam = Math.pow(2, -A.b / 100 * 1.1), con = A.c >= 0 ? 1 + A.c / 100 * .9 : 1 + A.c / 100 * .65, fd = A.fd / 100, w = A.w / 100, t = A.t / 100;
-  const mul = [1 + .2 * w + .05 * t, 1 + .03 * w - .12 * t, 1 - .24 * w + .05 * t];
-  for (let c = 0; c < 3; c++) for (let i = 0; i < 256; i++) { let v = Math.pow(i / 255, gam) * mul[c]; v = (v - .5) * con + .5; v = v * (1 - fd * .3) + fd * .19; lut[c][i] = v * 255; }
-  const sat = 1 + A.s / 100, hi = A.hi / 100 * 70, sh = A.sh / 100 * 70, sp = A.sp / 100 * 1.6, T = A.tone, bw = A.bw || 0, gr = A.g / 100 * 46; let seed = 1234567;
+  const mul = [1 + .2 * w + .05 * t, 1 + .03 * w - .12 * t, 1 - .24 * w + .05 * t], ex = Math.pow(2, (A.ex || 0) / 100 * 1.4), wh = (A.wh || 0) / 100 * .3, bl = (A.bl || 0) / 100 * .22, dh = (A.dh || 0) / 100;
+  const cu = A.cur || {}, C0 = cu.m && curveLut(cu.m), CC = ['r', 'g', 'b'].map(k => cu[k] && curveLut(cu[k])), at = (L, v) => L[Math.max(0, Math.min(1024, Math.round(v * 1024)))];
+  for (let c = 0; c < 3; c++) for (let i = 0; i < 256; i++) {
+    let v = i / 255 * ex; if (v > .8 && ex > 1) v = .8 + .2 * (1 - Math.exp(-(v - .8) / .2)); // roll highlights off instead of clipping
+    v = Math.pow(v, gam) * mul[c]; if (dh) v = (v - .16 * dh) / (1 - .22 * dh); v = (v - .5) * con + .5; const u = v < 0 ? 0 : v > 1 ? 1 : v; v += wh * u * u * u + bl * (1 - u) * (1 - u) * (1 - u); v = v * (1 - fd * .3) + fd * .19;
+    if (C0) v = at(C0, v); if (CC[c]) v = at(CC[c], v); lut[c][i] = v * 255;
+  }
+  const sat = (1 + A.s / 100) * (1 + dh * .25), vi = (A.vi || 0) / 100, hi = A.hi / 100 * 70, sh = A.sh / 100 * 70, sp = A.sp / 100 * 1.6, cl = (A.cl || 0) / 100 * .75, T = A.tone, bw = A.bw || 0, gr = A.g / 100 * 46, HL = A.hsl && hueLut(A.hsl); let seed = 1234567;
+  const sa = (A.sta || 0) / 100 * .5, ha = (A.hta || 0) / 100 * .5, SC = hue2rgb((A.sth || 0) * 3.6), HC = hue2rgb((A.hth || 0) * 3.6);
   const gScale = Math.max(1, Math.round(W / 900)), row = new Float32Array(Math.ceil(W / gScale) + 1);
-  for (let p = 0, i = 0, yy = 0; yy < H; yy++) {
+  for (let i = 0, yy = 0; yy < H; yy++) {
     if (gr && yy % gScale === 0) for (let k = 0; k < row.length; k++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; row[k] = (seed / 0x7fffffff - .5) * gr; }
-    for (let xx = 0; xx < W; xx++, p++, i += 4) {
+    for (let xx = 0; xx < W; xx++, i += 4) {
+      if (!d[i + 3]) continue;
       let r = lut[0][d[i]], g = lut[1][d[i + 1]], b = lut[2][d[i + 2]];
       if (sharp) { r += (d[i] - sharp[i]) * sp; g += (d[i + 1] - sharp[i + 1]) * sp; b += (d[i + 2] - sharp[i + 2]) * sp; }
-      let l = r * .299 + g * .587 + b * .114; const n = l < 0 ? 0 : l > 255 ? 1 : l / 255;
+      let l = r * .299 + g * .587 + b * .114; let n = l < 0 ? 0 : l > 255 ? 1 : l / 255;
+      if (wide) { const q = (d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114 - wide[i] * .299 - wide[i + 1] * .587 - wide[i + 2] * .114) * cl * 4 * n * (1 - n); r += q; g += q; b += q; l += q; n = l < 0 ? 0 : l > 255 ? 1 : l / 255; }
       if (hi || sh) { const q = hi * n * n + sh * (1 - n) * (1 - n) * (n * 1.6 + .25); r += q; g += q; b += q; l += q; }
-      const ss = sat * (1 - bw); r = l + (r - l) * ss; g = l + (g - l) * ss; b = l + (b - l) * ss;
+      let ss = sat * (1 - bw);
+      if (vi) { const mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b), q = Math.max(0, Math.min(1, (mx - mn) / 200)), skin = r > g && g > b ? .45 : 1; ss *= 1 + vi * (1 - q) * (vi > 0 ? skin : 1); }
+      r = l + (r - l) * ss; g = l + (g - l) * ss; b = l + (b - l) * ss;
+      if (HL) {
+        const mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b), ch = mx - mn;
+        if (ch > 1) {
+          let hu = mx === r ? (g - b) / ch : mx === g ? 2 + (b - r) / ch : 4 + (r - g) / ch; hu *= 60; if (hu < 0) hu += 360; const k = (hu | 0) * 3, str = ch < 30 ? ch / 30 : 1, dH = HL[k] * str, gS = 1 + HL[k + 1] * str, dL = HL[k + 2] * str * 60;
+          if (dH) { let q = (hu + dH + 360) % 360 / 60, f = q - (q | 0), a = mn + ch * f, z = mx - ch * f; switch (q | 0) { case 0: r = mx; g = a; b = mn; break; case 1: r = z; g = mx; b = mn; break; case 2: r = mn; g = mx; b = a; break; case 3: r = mn; g = z; b = mx; break; case 4: r = a; g = mn; b = mx; break; default: r = mx; g = mn; b = z; } }
+          const m = r * .299 + g * .587 + b * .114; r = m + (r - m) * gS + dL; g = m + (g - m) * gS + dL; b = m + (b - m) * gS + dL;
+        }
+      }
+      if (sa) { const q = sa * (1 - n) * (1 - n); r += (SC[0] - 128) * q; g += (SC[1] - 128) * q; b += (SC[2] - 128) * q; }
+      if (ha) { const q = ha * n * n; r += (HC[0] - 128) * q; g += (HC[1] - 128) * q; b += (HC[2] - 128) * q; }
       if (T) { const a = T[2]; r += (T[0][0] + (T[1][0] - T[0][0]) * n - r) * a; g += (T[0][1] + (T[1][1] - T[0][1]) * n - g) * a; b += (T[0][2] + (T[1][2] - T[0][2]) * n - b) * a; }
       if (gr) { const q = row[(xx / gScale) | 0]; r += q; g += q; b += q; }
       d[i] = r; d[i + 1] = g; d[i + 2] = b; // clamped array
@@ -68,6 +128,7 @@ function processInto(cv, A) {
   }
   x.putImageData(im, 0, 0);
   if (A.sf > 0) { const b = shrink(cv, 90); x.save(); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = A.sf / 100 * .5; x.drawImage(b, 0, 0); x.restore(); }
+  if (A.gl > 0) { const b = shrink(cv, 40), g = b.getContext('2d'); g.globalCompositeOperation = 'multiply'; g.drawImage(b, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(cv, 0, 0); x.save(); x.globalCompositeOperation = 'screen'; x.globalAlpha = A.gl / 100 * .6; x.drawImage(b, 0, 0); x.restore(); }
   return cv;
 }
 const procCache = new Map();

@@ -2,6 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MEPic แต่งรูปกับน้องหมีและน้องสลิด</title>
 <meta name="description" content="รวมรูป ใส่กรอบเทศกาล ติดสติกเกอร์น้องหมีและน้องแมวสลิด ใช้ฟรีบนเบราว์เซอร์ รูปไม่ถูกส่งออกจากเครื่อง">
@@ -10,12 +11,16 @@
 <meta property="og:description" content="กรอบเทศกาล สติกเกอร์ และคอลลาจ ใช้ฟรี รูปอยู่ในเครื่องคุณ">
 <meta property="og:type" content="website">
 <link rel="icon" type="image/png" href="icon.png">
-<link rel="apple-touch-icon" href="icon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MEPic">
+<meta name="color-scheme" content="light dark">
 <link rel="preload" as="image" href="stickers/m_bear.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Anuphan:wght@400;500;600&family=Bebas+Neue&family=Caveat&family=Charm&family=Chonburi&family=Itim&family=Kanit&family=Mali&family=Mitr:wght@400;500&family=Pacifico&family=Pattaya&family=Press+Start+2P&family=Sriracha&display=swap">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header class="top">
@@ -24,6 +29,8 @@
     <button class="icon" id="undo" aria-label="ย้อนกลับ" title="ย้อนกลับ (Ctrl+Z)"></button>
     <button class="icon" id="redo" aria-label="ทำซ้ำ" title="ทำซ้ำ (Ctrl+Y)"></button>
     <button class="ghost" id="reset">เริ่มใหม่</button>
+    <button class="ghost" id="install" hidden>ติดตั้งแอป</button>
+    <button class="icon" id="gear" aria-label="ตั้งค่า" title="ตั้งค่า"></button>
     <button class="primary" id="save">บันทึกรูป</button>
   </div>
 </header>
@@ -41,6 +48,7 @@
         <div class="sel" id="sel" hidden>
           <button class="h del" data-h="del" aria-label="ลบ"></button>
           <button class="h dup" data-h="dup" aria-label="ทำสำเนา"></button>
+          <button class="h e" data-h="el" aria-label="ยืดด้านซ้าย"></button><button class="h e" data-h="er" aria-label="ยืดด้านขวา"></button><button class="h e" data-h="et" aria-label="ยืดด้านบน"></button><button class="h e" data-h="eb" aria-label="ยืดด้านล่าง"></button>
           <button class="h rot" data-h="rot" aria-label="ลากเพื่อย่อขยายและหมุน"></button>
         </div>
       </div>
@@ -73,16 +81,26 @@
   <div class="crop-ang"><label for="cropAng">หมุน</label><input type="range" id="cropAng" min="-180" max="180" step="0.5" value="0"><label class="num"><input type="number" id="cropDeg" min="-180" max="180" step="0.5" value="0" aria-label="องศา">°</label><button type="button" class="ghost" id="cropTurn">+90°</button></div>
   <div class="dlg-act"><button type="button" class="primary" id="cropOk">ใช้รูปที่ครอป</button><button type="button" class="ghost" id="cropReset">คืนรูปเต็ม</button><button type="button" class="ghost" id="cropNo">ยกเลิก</button></div>
 </dialog>
-<div class="toast" id="toast" role="status"></div>
+<dialog id="studio" class="studio" tabindex="-1" autofocus aria-label="แต่งรูป">
+  <div class="st-top"><button type="button" class="icon" id="stNo" aria-label="ปิดโดยไม่บันทึก"></button><div class="st-mid"><button type="button" class="icon" id="stUndo" aria-label="ย้อนกลับ"></button><button type="button" class="icon" id="stRedo" aria-label="ทำซ้ำ"></button><button type="button" class="ghost" id="stCmp">กดค้างเทียบ</button></div><button type="button" class="primary" id="stOk">เสร็จ</button></div>
+  <div class="st-view"><canvas id="stCv" aria-label="รูปที่กำลังแต่ง ปัดซ้ายขวาเพื่อปรับ"></canvas><output class="st-hud" id="stHud"></output></div>
+  <div class="st-panel"><div class="st-body" id="stBody"></div><nav class="st-tabs" id="stTabs" aria-label="หมวดเครื่องมือ"></nav></div>
+</dialog>
+<dialog id="settings" class="settings" tabindex="-1" autofocus aria-labelledby="setT"><h2 id="setT">ตั้งค่า</h2><div id="setBody"></div><div class="dlg-act"><button type="button" class="primary" id="setClose">เสร็จ</button></div></dialog>
+<dialog id="privacy" class="privacy" tabindex="-1" autofocus aria-labelledby="prvT"><h2 id="prvT">ความเป็นส่วนตัวของคุณ</h2><div id="prvBody"></div></dialog>
+<div class="toast" id="toast" role="status" popover="manual"></div>
 <noscript>MEPic ต้องเปิด JavaScript จึงจะใช้งานได้</noscript>
-<script src="js/art.js?v=4"></script>
-<script src="js/mascots.js?v=4"></script>
-<script src="js/packs.js?v=4"></script>
-<script src="js/frames.js?v=4"></script>
-<script src="js/layouts.js?v=4"></script>
-<script src="js/engine.js?v=4"></script>
-<script src="js/app.js?v=4"></script>
-<script src="js/crop.js?v=4"></script>
-<script src="js/boot.js?v=4"></script>
+<script src="js/art.js?v=5"></script>
+<script src="js/mascots.js?v=5"></script>
+<script src="js/packs.js?v=5"></script>
+<script src="js/frames.js?v=5"></script>
+<script src="js/layouts.js?v=5"></script>
+<script src="js/engine.js?v=5"></script>
+<script src="js/pro.js?v=5"></script>
+<script src="js/settings.js?v=5"></script>
+<script src="js/app.js?v=5"></script>
+<script src="js/crop.js?v=5"></script>
+<script src="js/studio.js?v=5"></script>
+<script src="js/boot.js?v=5"></script>
 </body>
 </html>

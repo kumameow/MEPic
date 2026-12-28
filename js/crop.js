@@ -2,7 +2,8 @@
 /* MEPic – crop, straighten and freehand cut-out.
    The original photo stays in `images`; the result is registered as a new image that remembers where it came from. */
 
-const rootOf = id => { let im = images.get(id); while (im && im.from) { id = im.from.img; im = images.get(id); } return id; };
+const rootOf = id => { let im = images.get(id); while (im && (im.from || im.rtOf)) { id = im.rtOf || im.from.img; im = images.get(id); } return id; };
+const cropRoot = id => { let im = images.get(id); while (im && im.from) { id = im.from.img; im = images.get(id); } return id; }; // a retouched photo is cropped as it looks now
 const CROP_RATIOS = [['free', 'อิสระ'], ['orig', 'เท่ารูปเดิม'], ['1:1', '1:1'], ['4:5', '4:5'], ['3:4', '3:4'], ['4:3', '4:3'], ['9:16', '9:16'], ['16:9', '16:9']];
 let C = null; // { img, W, H, a, box, ratio, mode, pts, v, drag }
 
@@ -16,7 +17,7 @@ function cropFit(q, cx = 0, cy = 0, max = Infinity) {
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; cropValid(at(m)) ? lo = m : hi = m; } return at(lo);
 }
 function openCrop(mode = 'crop') {
-  const ph = curPhoto(); if (!ph) return; const im = images.get(ph.img), f = im.from, img = rootOf(ph.img), src = images.get(img);
+  const ph = curPhoto(); if (!ph) return; const im = images.get(ph.img), f = im.from, img = cropRoot(ph.img), src = images.get(img);
   C = { img, W: src.w, H: src.h, a: f ? f.a : 0, ratio: f && f.ratio || 'free', mode, pts: [], box: null, drag: null };
   C.box = f && f.box ? { ...f.box } : cropFit(cropRatio() || C.W / C.H);
   $('#cropAng').value = $('#cropDeg').value = +(C.a * 180 / Math.PI).toFixed(1); $('#crop').showModal(); syncCrop();

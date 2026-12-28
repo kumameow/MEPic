@@ -8,12 +8,13 @@ function h(tag, props = {}, ...kids) {
   e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
 }
 const IC = {
+  face: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 10h.01M15 10h.01M8.5 14.5q3.500 3 7 0', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', phone: 'M7 3h10v18H7zM12 8v6M9.500 11.500l2.500 2.500 2.500-2.500M11 18h2',
   crop: 'M7 2v15h15M2 7h15v15', cut: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.2 8L20 19M8.2 16L20 5', lift: 'M4 13v7h16v-7M12 16V3M8 7l4-4 4 4',
   tpl: 'M4 5h16v14H4zM4 10h16M10 10v9', lay: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.2h.01', frame: 'M3 3h18v18H3zM7 7h10v10H7z', bg: 'M12 3l8 8-8 8-8-8zM12 3v16M20 17q2 3 0 4-2-1 0-4', stk: 'M12 21a9 9 0 1 1 9-9c-5 0-9 4-9 9zM8.5 10h.01M14 9h.01M8 13.5q2 2 4 1', text: 'M5 6V4h14v2M12 4v16M9 20h6', pen: 'M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4',
   undo: 'M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3', redo: 'M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3', x: 'M6 6l12 12M18 6L6 18', dup: 'M9 9h11v11H9zM5 15H4V4h11v1', rot: 'M8 4H4v4M16 20h4v-4M4 4l16 16', plus: 'M12 5v14M5 12h14', turn: 'M20 11a8 8 0 1 0-2 6M20 5v6h-6', flip: 'M12 3v18M9 7l-6 10h6zM15 7l6 10h-6z', swap: 'M7 4L3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', up: 'M12 20V5M6 11l6-6 6 6', down: 'M12 4v15M6 13l6 6 6-6', magic: 'M4 20L15 9M17 3v4M15 5h4M20 11v3M18.5 12.5h3M8 4v3M6.5 5.5h3', free: 'M4 7l9-3 3 9-9 3zM12 20h8v-7', upl: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4'
 };
 const icon = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<path d="${IC[n]}"/>`; return s; };
-let toastT; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); };
+let toastT; const toast = m => { const t = $('#toast'); t.textContent = m; try { t.hidePopover(); t.showPopover(); } catch { } t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); };
 
 /* ---------- state ---------- */
 const ratioH = rt => { const r = RATIOS.find(r => r[0] === rt); return Math.round(DW * r[2] / r[1]); };
@@ -60,7 +61,7 @@ function placeSel() {
   if (L) { const q = layerBox(L); g = { cx: L.x, cy: L.y, w: q.w, h: q.h, r: L.r || 0 }; }
   else if (sel && sel.k === 'cell') g = cellGeom(doc)[sel.i];
   if (!g) { b.hidden = true; return; }
-  syncDeg(); b.hidden = false; b.classList.toggle('cell-sel', !L);
+  syncDeg(); b.hidden = false; b.classList.toggle('cell-sel', !L); b.classList.toggle('photo-sel', !!L && L.t === 'p');
   const w = Math.max(24, g.w * cs), hh = Math.max(24, g.h * cs); b.style.width = w + 'px'; b.style.height = hh + 'px';
   b.style.transform = `translate(${g.cx * cs - w / 2}px,${g.cy * cs - hh / 2}px) rotate(${g.r}rad)`;
 }
@@ -71,7 +72,7 @@ function renderCtx() {
   else if (!sel) a = [h('p', {}, tab === 'draw' ? 'ลากบนรูปเพื่อวาด' : 'แตะช่องเพื่อใส่รูป หรือแตะสติกเกอร์เพื่อแก้')];
   else {
     if (sel.k === 'cell' && !ph) a.push(CB('plus', 'ใส่รูป', () => pickFiles(sel.i)));
-    if (ph) a.push(CB('crop', 'ครอป', () => openCrop('crop')), CB('cut', 'ตัดอิสระ', () => openCrop('cut')), degBox(), CB('magic', 'แต่งสี', () => setTab('photo')), CB('upl', 'เปลี่ยนรูป', () => pickFiles(sel.k === 'cell' ? sel.i : 'layer')), CB('turn', 'หมุน 90°', () => { setDeg(getDeg() + 90); commit(); }), CB('flip', 'พลิก', () => change(() => { ph.fx = !ph.fx; }, false)));
+    if (ph) a.push(CB('magic', 'แต่งรูป', () => openStudio(), 'hot'), CB('crop', 'ครอป', () => openCrop('crop')), CB('cut', 'ตัดอิสระ', () => openCrop('cut')), degBox(), CB('upl', 'เปลี่ยนรูป', () => pickFiles(sel.k === 'cell' ? sel.i : 'layer')), CB('turn', 'หมุน 90°', () => { setDeg(getDeg() + 90); commit(); }), CB('flip', 'พลิก', () => change(() => { ph.fx = !ph.fx; }, false)));
     if (sel.k === 'cell' && ph) a.push(CB('lift', 'ยกมาวางอิสระ', liftCell), CB('swap', 'สลับที่', () => { swapFrom = sel.i; renderCtx(); }), CB('trash', 'นำออก', () => change(() => { doc.cells[sel.i] = null; }), 'warn'));
     if (L) {
       if (L.t !== 'p') a.push(degBox());
@@ -112,7 +113,7 @@ function register(el, w, hh) {
 async function addFiles(files, target = null) {
   const ids = []; let bad = 0;
   for (const f of files) { try { const el = await loadImage(URL.createObjectURL(f)); if (!el.naturalWidth) throw 0; ids.push(register(el, el.naturalWidth, el.naturalHeight)); } catch { bad++; } }
-  if (ids.length) placePhotos(ids, target);
+  if (ids.length) { placePhotos(ids, target); if (wantStudio) { const t = wantStudio, c = doc.cells.findIndex(p => p && p.img === ids[0]); wantStudio = null; if (c >= 0) select({ k: 'cell', i: c }); openStudio(t); } }
   if (bad) toast(`เปิดไม่ได้ ${bad} ไฟล์ ลองแปลงเป็น JPG หรือ PNG ก่อน`);
 }
 function photoLayer(img, i = 0) { const im = images.get(img), k = Math.sqrt(170000 / (im.w * im.h)), w = im.w * k, hh = im.h * k; return { t: 'p', ph: newPhoto(img), w, h: hh, st: 'border', x: DW * (.35 + (i * .17) % .4), y: doc.H * (.35 + (i * .23) % .35), r: ((i * 37) % 17 - 8) * Math.PI / 180 }; }
@@ -137,7 +138,7 @@ function useImage(id) {
 function addSamples() { const n = Math.max(3, Math.min(6, doc.lay ? LAYOUTS[doc.lay].n : 3)); placePhotos(Array.from({ length: n }, (_, i) => { const c = demoScene(i); return register(c, c.width, c.height); })); }
 const allPhotos = () => [...doc.cells.filter(Boolean), ...doc.layers.filter(l => l.t === 'p').map(l => l.ph)];
 // empty slots pick up photos the user already added but that are not on the page yet
-function fillFromLibrary() { const n = LAYOUTS[doc.lay].n, used = new Set(allPhotos().map(p => rootOf(p.img))), rest = [...images.keys()].filter(id => !images.get(id).from && !used.has(id)); for (let i = 0; i < n && rest.length; i++) if (!doc.cells[i]) doc.cells[i] = newPhoto(rest.shift()); }
+function fillFromLibrary() { const n = LAYOUTS[doc.lay].n, used = new Set(allPhotos().map(p => rootOf(p.img))), rest = [...images.keys()].filter(id => !images.get(id).from && !images.get(id).rtOf && !used.has(id)); for (let i = 0; i < n && rest.length; i++) if (!doc.cells[i]) doc.cells[i] = newPhoto(rest.shift()); }
 function applyTpl(t) { const p = allPhotos(); doc = docFromTpl(t, p); fillFromLibrary(); sel = null; commit(); layoutStage(); refresh(); }
 function setLayout(id) {
   change(() => {
@@ -189,6 +190,7 @@ addEventListener('pointermove', e => {
     const [a, b] = [...pts.values()], k = Math.hypot(a[0] - b[0], a[1] - b[1]) / ges.d, da = Math.atan2(b[1] - a[1], b[0] - a[0]) - ges.a;
     if (ges.layer) { const L = curLayer(); scaleLayer(L, ges.o, k); L.r = snapR(ges.o.r + da); } else { const q = curPhoto(); q.z = Math.max(1, Math.min(6, ges.o.z * k)); if (Math.abs(da) > .14) q.r = snapR((ges.o.r || 0) + da); } return paint();
   }
+  if (ges.k === 'edge') { const L = curLayer(), o = ges.o, c = Math.cos(o.r || 0), s = Math.sin(o.r || 0), dx = p[0] - ges.p[0], dy = p[1] - ges.p[1], u = dx * c + dy * s, v = -dx * s + dy * c, w = ges.s === 'r' ? u : ges.s === 'l' ? -u : 0, hh = ges.s === 'b' ? v : ges.s === 't' ? -v : 0; L.w = Math.max(40, o.w + w); L.h = Math.max(40, o.h + hh); const mx = (L.w - o.w) / 2 * (ges.s === 'l' ? -1 : 1), my = (L.h - o.h) / 2 * (ges.s === 't' ? -1 : 1); L.x = o.x + mx * c - my * s; L.y = o.y + mx * s + my * c; ges.moved = true; return paint(); }
   if (ges.k === 'rot') { const L = curLayer(), d = Math.hypot(p[0] - L.x, p[1] - L.y), a = Math.atan2(p[1] - L.y, p[0] - L.x); scaleLayer(L, ges.o, d / ges.d); L.r = snapR(ges.o.r + a - ges.a); ges.moved = true; return paint(); }
   const dx = p[0] - ges.p[0], dy = p[1] - ges.p[1]; if (!ges.moved && Math.hypot(dx, dy) * cs < 5) return; ges.moved = true;
   if (ges.k === 'move') { const L = curLayer(); let x = ges.x + dx, y = ges.y + dy; const t = 7 / cs, sx = Math.abs(x - DW / 2) < t, sy = Math.abs(y - doc.H / 2) < t; if (sx) x = DW / 2; if (sy) y = doc.H / 2; $('#gv').classList.toggle('on', sx); $('#gh').classList.toggle('on', sy); L.x = Math.max(0, Math.min(DW, x)); L.y = Math.max(0, Math.min(doc.H, y)); paint(); }
@@ -208,7 +210,8 @@ function endPointer(e) {
 addEventListener('pointerup', endPointer); addEventListener('pointercancel', endPointer);
 function drawLive() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; if (!ges || ges.k !== 'draw') return paint(); const S = cv.width / DW; render(cx, { ...doc, layers: [...doc.layers, ges.L] }, { scale: S, mode: 'edit' }); }); }
 $('#sel').addEventListener('pointerdown', e => {
-  const b = e.target.closest('.h'); if (!b || b.dataset.h !== 'rot') return; e.preventDefault(); const L = curLayer(), p = toDoc(e); pts.clear(); pts.set(e.pointerId, p);
+  const b = e.target.closest('.h'); if (!b || !/rot|^e/.test(b.dataset.h)) return; e.preventDefault(); const L = curLayer(), p = toDoc(e); pts.clear(); pts.set(e.pointerId, p);
+  if (b.dataset.h[0] === 'e') { ges = { k: 'edge', s: b.dataset.h[1], o: clone(L), p }; return; }
   ges = { k: 'rot', o: clone(L), d: Math.max(8, Math.hypot(p[0] - L.x, p[1] - L.y)), a: Math.atan2(p[1] - L.y, p[0] - L.x) };
 });
 $('#sel').addEventListener('click', e => { const b = e.target.closest('.h'); if (!b) return; if (b.dataset.h === 'del') delLayer(); if (b.dataset.h === 'dup') dupLayer(); });
@@ -226,7 +229,8 @@ addEventListener('keydown', e => {
   const a = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
   if (a && curLayer() && e.target.type !== 'range') { e.preventDefault(); const L = curLayer(), n = e.shiftKey ? 20 : 4; L.x += a[0] * n; L.y += a[1] * n; paint(); commit(); }
 });
-addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/')); if (f.length) { e.preventDefault(); addFiles(f); } });
+$('#fit').addEventListener('dblclick', e => { if (tab !== 'draw' && curPhoto() && !e.target.closest('.h')) openStudio(); });
+addEventListener('paste', e => { if (document.querySelector('dialog[open]')) return; const f = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/')); if (f.length) { e.preventDefault(); addFiles(f); } });
 let dragN = 0; const hasFiles = e => [...e.dataTransfer.types].includes('Files');
 addEventListener('dragenter', e => { if (hasFiles(e)) { dragN++; $('#stage').classList.add('dragging'); } });
 addEventListener('dragleave', e => { if (hasFiles(e) && --dragN <= 0) $('#stage').classList.remove('dragging'); });
@@ -243,7 +247,7 @@ $('#panel').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-drag]'); if (!b || e.button || pd) return; eatClick = false; const [k, id] = b.dataset.drag.split('|');
   pd = { k, id, b, x: e.clientX, y: e.clientY, pid: e.pointerId, on: false }; if (e.pointerType === 'touch') { const me = pd; pd.wait = setTimeout(() => { if (pd === me) startPd(); }, 260); }
 });
-function startPd() { const c = pd.b.querySelector('canvas'), g = mkCanvas(c.width, c.height); g.getContext('2d').drawImage(c, 0, 0); g.className = 'ghost-drag'; document.body.append(g); pd.g = g; pd.on = true; navigator.vibrate?.(12); movePd(pd.x, pd.y); }
+function startPd() { const c = pd.b.querySelector('canvas'), g = mkCanvas(c.width, c.height); g.getContext('2d').drawImage(c, 0, 0); g.className = 'ghost-drag'; document.body.append(g); pd.g = g; pd.on = true; if (prefs.buzz) navigator.vibrate?.(12); movePd(pd.x, pd.y); }
 function overCanvas(x, y) { const r = cv.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
 function movePd(x, y) { pd.x = x; pd.y = y; pd.g.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; markCell(pd.k === 'img' && overCanvas(x, y) ? hitCell(toDoc({ clientX: x, clientY: y })) : -1); }
 addEventListener('pointermove', e => {
@@ -281,9 +285,9 @@ function frameBox() {
 }
 
 /* ---------- panels ---------- */
-const TABS = [['tpl', 'เทมเพลต', 'tpl'], ['frame', 'เฟรม', 'frame'], ['photo', 'รูปภาพ', 'photo'], ['lay', 'เลย์เอาต์', 'lay'], ['stk', 'สติกเกอร์', 'stk'], ['text', 'ข้อความ', 'text'], ['bg', 'พื้นหลัง', 'bg'], ['draw', 'วาด', 'pen']];
+const TABS = [['tpl', 'เทมเพลต', 'tpl'], ['frame', 'เฟรม', 'frame'], ['photo', 'รูปภาพ', 'photo'], ['pro', 'แต่งหน้า–สี', 'face'], ['lay', 'เลย์เอาต์', 'lay'], ['stk', 'สติกเกอร์', 'stk'], ['text', 'ข้อความ', 'text'], ['bg', 'พื้นหลัง', 'bg'], ['draw', 'วาด', 'pen']];
 $('#tabs').append(...TABS.map(t => h('button', { type: 'button', 'data-t': t[0], onclick: () => setTab(t[0]) }, icon(t[2]), t[1])));
-function setTab(t) { tab = t; if (t === 'draw') sel = null; renderPanel(); renderCtx(); placeSel(); cv.style.cursor = t === 'draw' ? 'crosshair' : ''; }
+function setTab(t) { if (t === 'pro') return openStudio(); tab = t; if (t === 'draw') sel = null; renderPanel(); renderCtx(); placeSel(); cv.style.cursor = t === 'draw' ? 'crosshair' : ''; }
 function refresh() { renderPanel(true); renderCtx(); paint(); }
 
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && e.target._draw) { const c = e.target; c._draw(c); c._draw = null; io.unobserve(c); } }), { root: null, rootMargin: '250px' });
@@ -315,14 +319,14 @@ const PANELS = {
   photo() {
     const ph = curPhoto(), L = curLayer(), out = [H2('รูปภาพ'), h('button', { type: 'button', class: 'big', onclick: () => pickFiles(null) }, icon('plus'), 'เลือกรูปจากเครื่อง')];
     if (!images.size) return [...out, h('div', { class: 'row' }, h('button', { type: 'button', class: 'linkish', onclick: addSamples }, 'ลองด้วยรูปตัวอย่าง')), h('p', {}, 'ลากรูปจากเครื่องมาวาง หรือกด Ctrl+V ก็ได้ รูปทั้งหมดอยู่ในเครื่องของคุณ ไม่มีการอัปโหลด')];
-    out.push(H3('คลังรูปของฉัน'), h('div', { class: 'grid c5' }, [...images].filter(([, im]) => !im.from).map(([id, im]) => item(art(110, 110, (x, w) => { const k = Math.max(w / im.prev.width, w / im.prev.height); x.drawImage(im.prev, (w - im.prev.width * k) / 2, (w - im.prev.height * k) / 2, im.prev.width * k, im.prev.height * k); }), 'x', ph && rootOf(ph.img) === id, () => useImage(id), 'flat', { 'aria-label': 'ใช้รูปนี้', 'data-drag': 'img|' + id }))), h('p', { class: 'hint' }, 'ลากรูปไปใส่ช่อง หรือปล่อยนอกช่องเพื่อวางซ้อน บนมือถือกดค้างก่อนลาก'));
+    out.push(H3('คลังรูปของฉัน'), h('div', { class: 'grid c5' }, [...images].filter(([, im]) => !im.from && !im.rtOf).map(([id, im]) => item(art(110, 110, (x, w) => { const k = Math.max(w / im.prev.width, w / im.prev.height); x.drawImage(im.prev, (w - im.prev.width * k) / 2, (w - im.prev.height * k) / 2, im.prev.width * k, im.prev.height * k); }), 'x', ph && rootOf(ph.img) === id, () => useImage(id), 'flat', { 'aria-label': 'ใช้รูปนี้', 'data-drag': 'img|' + id }))), h('p', { class: 'hint' }, 'ลากรูปไปใส่ช่อง หรือปล่อยนอกช่องเพื่อวางซ้อน บนมือถือกดค้างก่อนลาก'));
     if (!ph) return [...out, h('p', { style: 'margin-top:14px' }, 'แตะรูปบนผืนงานเพื่อใส่ฟิลเตอร์และปรับแสงสี')];
-    out.push(H3('ครอปและหมุน'), h('div', { class: 'row two' }, h('button', { type: 'button', class: 'soft', onclick: () => openCrop('crop') }, icon('crop'), 'ครอป'), h('button', { type: 'button', class: 'soft', onclick: () => openCrop('cut') }, icon('cut'), 'ตัดอิสระ')), degSlider(), slider('ซูมในช่อง', 100, 600, ph.z * 100, v => { ph.z = v / 100; }, '%'));
+    out.push(h('button', { type: 'button', class: 'big pro', onclick: () => openStudio() }, icon('magic'), 'แต่งรูปแบบโปร'), h('div', { class: 'chips wrapc quick' }, [['skin', 'ผิว'], ['face', 'ปรับหน้า'], ['makeup', 'แต่งหน้า'], ['body', 'หุ่น'], ['back', 'พื้นหลัง'], ['free', 'พู่กัน'], ['hsl', 'แยกสี'], ['curve', 'เส้นโค้ง']].map(([k, n]) => h('button', { type: 'button', onclick: () => openStudio(k) }, n))), H3('ครอปและหมุน'), h('div', { class: 'row two' }, h('button', { type: 'button', class: 'soft', onclick: () => openCrop('crop') }, icon('crop'), 'ครอป'), h('button', { type: 'button', class: 'soft', onclick: () => openCrop('cut') }, icon('cut'), 'ตัดอิสระ')), degSlider(), slider('ซูมในช่อง', 100, 600, ph.z * 100, v => { ph.z = v / 100; }, '%'));
     if (L) out.push(H3('ขอบรูป'), chips(Object.entries(CARDS).filter(([k]) => k !== 'cut' || images.get(ph.img).poly), L.st || 'none', id => change(() => { L.st = id; }), true), H3('ทรงรูป'), chips(Object.entries(SHAPES), L.mask || 'rect', id => change(() => { L.mask = id; if (!'rect,round,ticket'.includes(id)) { if (L.st !== 'none' && L.st !== 'border') L.st = 'none'; if (id !== 'arch') L.w = L.h = Math.min(L.w, L.h); } }), true));
     out.push(H3('ฟิลเตอร์'), h('div', { class: 'grid c4' }, Object.entries(FILTERS).map(([id, f]) => item(art(130, 130, (x, w) => { const s = images.get(ph.img).prev, c = mkCanvas(w, w), k = Math.max(w / s.width, w / s.height), y = c.getContext('2d'); y.drawImage(s, (w - s.width * k) / 2, (w - s.height * k) / 2, s.width * k, s.height * k); processInto(c, mixAdj({ f: id, fa: 1, adj: {} })); x.drawImage(c, 0, 0); }), f[0], (ph.f || 'none') === id, () => change(() => { ph.f = id; ph.fa = 1; }), 'flat'))));
     if (ph.f && ph.f !== 'none') out.push(slider('ความเข้มฟิลเตอร์', 0, 100, (ph.fa ?? 1) * 100, v => { ph.fa = v / 100; }, '%'));
     out.push(H3('ปรับแต่ง'), 
-      ...ADJ.map(([k, n, lo]) => slider(n, lo === 0 ? 0 : -100, 100, ph.adj[k] || 0, v => { ph.adj[k] = v; })),
+      ...ADJ_BASIC.map(([k, n, lo]) => slider(n, lo === 0 ? 0 : -100, 100, ph.adj[k] || 0, v => { ph.adj[k] = v; })),
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'linkish', onclick: () => { change(() => { for (const p of allPhotos()) { p.f = ph.f; p.fa = ph.fa; p.adj = clone(ph.adj); } }); toast('ใช้กับทุกรูปแล้ว'); } }, 'ใช้สีนี้กับทุกรูป'), h('button', { type: 'button', class: 'linkish', onclick: () => change(() => { Object.assign(ph, { ...newPhoto(images.get(ph.img).poly ? ph.img : rootOf(ph.img)) }); }) }, 'คืนค่าเดิม')));
     return out;
   },
@@ -377,7 +381,7 @@ const SAMPLE = 'กขคงจฉชซญณดตถทธนบปผฝพ�
 Promise.all(FONTS.map(([f]) => document.fonts.load(`40px "${f}"`, SAMPLE).catch(() => { }))).then(() => { fontTick++; if (!document.activeElement || document.activeElement.tagName !== 'TEXTAREA') renderPanel(true); paint(); });
 
 /* ---------- save ---------- */
-const out = { size: 1, fmt: 'jpg' }, SIZES = [['พอดีโซเชียล', 1600], ['คมชัด', 2400], ['พิมพ์', 3600]];
+const out = { size: 1, fmt: 'jpg', q: .94 }, SIZES = [['พอดีโซเชียล', 1600], ['คมชัด', 2400], ['พิมพ์', 3600]];
 const outScale = () => SIZES[out.size][1] / Math.max(DW, doc.H);
 function openSave() {
   sel = null; renderCtx(); placeSel(); const p = $('#dlgPrev'), s = Math.min(560 / DW, 460 / doc.H); p.width = DW * s; p.height = doc.H * s; p.style.width = p.width / 2 + 'px'; render(p.getContext('2d'), doc, { scale: s, mode: 'export' }); syncDlg(); $('#doShare').hidden = !navigator.canShare; $('#doCopy').hidden = !window.ClipboardItem; $('#dlg').showModal();
@@ -385,19 +389,19 @@ function openSave() {
 function syncDlg() {
   const s = outScale(), n = doc.lay ? LAYOUTS[doc.lay].n - doc.cells.slice(0, LAYOUTS[doc.lay].n).filter(Boolean).length : 0;
   $('#sizeSeg').replaceChildren(...SIZES.map((z, i) => h('button', { type: 'button', 'aria-pressed': String(i === out.size), onclick: () => { out.size = i; syncDlg(); } }, z[0])));
-  $('#fmtSeg').replaceChildren(...[['jpg', 'JPG ไฟล์เล็ก'], ['png', 'PNG ชัดสุด']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === out.fmt), onclick: () => { out.fmt = k; syncDlg(); } }, t)));
+  $('#fmtSeg').replaceChildren(...[['jpg', 'JPG ไฟล์เล็ก'], ['png', 'PNG ชัดสุด'], ['webp', 'WebP เล็กและชัด']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === out.fmt), onclick: () => { out.fmt = k; syncDlg(); } }, t)));
   $('#dlgNote').textContent = `${Math.round(DW * s)} × ${Math.round(doc.H * s)} พิกเซล ไม่มีลายน้ำ` + (n > 0 ? ` · ยังมี ${n} ช่องที่ไม่ได้ใส่รูป` : '');
 }
 async function makeBlob(fmt) {
   await Promise.all(doc.layers.filter(l => l.t === 't').map(l => document.fonts.load(`40px "${l.font}"`, l.txt).catch(() => { })));
   await Promise.all(doc.layers.filter(l => l.t === 's' && STICKERS[l.id][4]).map(l => stickerPic(l.id).ready));
   await new Promise(r => setTimeout(r, 30)); const s = outScale(), c = mkCanvas(DW * s, doc.H * s); render(c.getContext('2d'), doc, { scale: s, mode: 'export' });
-  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('blob')), fmt === 'png' ? 'image/png' : 'image/jpeg', .94));
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('blob')), { png: 'image/png', webp: 'image/webp' }[fmt] || 'image/jpeg', out.q));
 }
 async function busy(btn, fn) { const t = btn.textContent; btn.disabled = true; btn.textContent = 'กำลังทำรูป…'; try { await fn(); } catch (e) { if (e && e.name !== 'AbortError') { console.error(e); toast('ทำรูปไม่สำเร็จ ลองเลือกขนาดเล็กลง'); } } btn.disabled = false; btn.textContent = t; }
-const fname = () => `MEPic-${new Date().toISOString().slice(0, 10)}.${out.fmt}`;
-$('#doSave').onclick = e => busy(e.target, async () => { const b = await makeBlob(out.fmt), u = URL.createObjectURL(b), a = h('a', { href: u, download: fname() }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); dirty = false; $('#dlg').close(); toast('บันทึกรูปแล้ว'); });
-$('#doShare').onclick = e => busy(e.target, async () => { const b = await makeBlob(out.fmt), f = new File([b], fname(), { type: b.type }); if (!navigator.canShare({ files: [f] })) return toast('เบราว์เซอร์นี้แชร์รูปไม่ได้ ใช้ดาวน์โหลดแทน'); await navigator.share({ files: [f] }); });
+const fname = b => `MEPic-${new Date().toISOString().slice(0, 10)}.${{ 'image/png': 'png', 'image/webp': 'webp' }[b.type] || 'jpg'}`;
+$('#doSave').onclick = e => busy(e.target, async () => { const b = await makeBlob(out.fmt), u = URL.createObjectURL(b), a = h('a', { href: u, download: fname(b) }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); dirty = false; $('#dlg').close(); toast('บันทึกรูปแล้ว'); });
+$('#doShare').onclick = e => busy(e.target, async () => { const b = await makeBlob(out.fmt), f = new File([b], fname(b), { type: b.type }); if (!navigator.canShare({ files: [f] })) return toast('เบราว์เซอร์นี้แชร์รูปไม่ได้ ใช้ดาวน์โหลดแทน'); await navigator.share({ files: [f] }); });
 $('#doCopy').onclick = e => busy(e.target, async () => { await navigator.clipboard.write([new ClipboardItem({ 'image/png': makeBlob('png') })]); toast('คัดลอกรูปแล้ว'); });
 
 /* ---------- boot ---------- */
