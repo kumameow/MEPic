@@ -49,6 +49,8 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 .grid.c5 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .cell { display: block; width: 100%; text-align: center; font-size: 13px; line-height: 1.35; border-radius: 14px; padding: 0; }
 .cell .art { position: relative; background: var(--oat); border-radius: 12px; aspect-ratio: var(--ar, 1); border: 2px solid #0000; transition: border-color .12s; }
+.cell .art img { position: absolute; inset: 0; margin: auto; width: 86%; height: 86%; object-fit: contain; display: block; -webkit-user-drag: none; }
+.find { width: 100%; border: 1.5px solid var(--line); border-radius: 13px; padding: 10px 14px; margin: 2px 0 10px; background: var(--field); color: inherit; font: inherit; font-size: 16px; }
 .cell .art canvas { position: absolute; inset: 0; margin: auto; max-width: 86%; max-height: 90%; display: block; }
 .cell.flat .art { overflow: hidden; }
 .cell.flat .art canvas { width: 100%; height: 100%; max-width: none; max-height: none; }

@@ -248,7 +248,7 @@ $('#panel').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-drag]'); if (!b || e.button || pd) return; eatClick = false; const [k, id] = b.dataset.drag.split('|');
   pd = { k, id, b, x: e.clientX, y: e.clientY, pid: e.pointerId, on: false }; if (e.pointerType === 'touch') { const me = pd; pd.wait = setTimeout(() => { if (pd === me) startPd(); }, 260); }
 });
-function startPd() { const c = pd.b.querySelector('canvas'), g = mkCanvas(c.width, c.height); g.getContext('2d').drawImage(c, 0, 0); g.className = 'ghost-drag'; document.body.append(g); pd.g = g; pd.on = true; if (prefs.buzz) navigator.vibrate?.(12); movePd(pd.x, pd.y); }
+function startPd() { const c = pd.b.querySelector('canvas,img'), g = mkCanvas(c.naturalWidth || c.width, c.naturalHeight || c.height); g.getContext('2d').drawImage(c, 0, 0); g.className = 'ghost-drag'; document.body.append(g); pd.g = g; pd.on = true; if (prefs.buzz) navigator.vibrate?.(12); movePd(pd.x, pd.y); }
 function overCanvas(x, y) { const r = cv.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
 function movePd(x, y) { pd.x = x; pd.y = y; pd.g.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; markCell(pd.k === 'img' && overCanvas(x, y) ? hitCell(toDoc({ clientX: x, clientY: y })) : -1); }
 addEventListener('pointermove', e => {
@@ -305,6 +305,20 @@ function swatch(cur, fn, nil) {
 }
 const H2 = t => h('h2', {}, t), H3 = t => h('h3', {}, t);
 
+/* sticker browser: group > category, or a search over everything */
+const find = {
+  fill() {
+    const q = (pick.q || '').trim().toLowerCase(), G = STICKER_GROUPS.find(g => pick.stk === 'g:' + g[0] || g[2].includes(pick.stk)), go = id => { pick.stk = id; find.fill(); find.box.querySelectorAll('[aria-pressed=true]').forEach(b => b.scrollIntoView({ block: 'nearest', inline: 'center' })); };
+    const list = Object.entries(STICKERS).filter(([id, v]) => q ? [v[5], STICKER_CATS[v[0]], id.replace(/^c_/, '').replace(/_/g, ' ')].some(t => t && t.toLowerCase().includes(q)) : pick.stk === 'all' || v[0] === pick.stk || (G && pick.stk === 'g:' + G[0] && G[2].includes(v[0])));
+    if (q) list.sort((a, b) => !(a[1][5] || '').includes(q) - !(b[1][5] || '').includes(q)); // names first, then categories
+    find.box.replaceChildren(...[!q && chips([['all', 'ทั้งหมด'], ['mascot', STICKER_CATS.mascot], ...STICKER_GROUPS.map(g => ['g:' + g[0], g[1]])], G ? 'g:' + G[0] : pick.stk, go), !q && G && chips([['g:' + G[0], 'ทุกหมวด'], ...G[2].map(k => [k, STICKER_CATS[k]])], pick.stk, go),
+      h('p', { class: 'note', role: 'status' }, list.length ? `${list.length} ชิ้น แตะเพื่อวาง หรือลากไปบนรูป` : 'ไม่เจอสติกเกอร์นี้ ลองคำอื่น เช่น หมี ดอกไม้ ขนม'), h('div', { class: 'grid c4' }, list.map(([id, v]) => find.cell(id, v)))].filter(Boolean));
+  },
+  cell(id, v) {
+    const m = v[0] === 'mascot', pic = v[4] ? h('img', { src: picUrl(id), loading: 'lazy', decoding: 'async', alt: '', draggable: 'false' }) : art(150, 150, (x, w) => drawSticker(x, id, w / 2, w * (m ? .57 : .5), Math.min(w * .94, w * (m ? .8 : .94) / v[1])));
+    return item(pic, 'x', false, () => { const n = doc.layers.length; addLayer({ ...newSticker(id), x: DW * (.5 + ((n * 7) % 5 - 2) * .05), y: doc.H * (.5 + ((n * 3) % 5 - 2) * .04) }); }, '', { 'aria-label': 'สติกเกอร์ ' + (v[5] || id), title: v[5] || '', 'data-drag': 'stk|' + id });
+  }
+};
 const PANELS = {
   tpl() {
     const list = TEMPLATES.map((t, i) => [t, i]).filter(([t]) => pick.tpl === 'all' || t.cat.includes(pick.tpl));
@@ -344,8 +358,7 @@ const PANELS = {
   stk() {
     const L = curLayer(), s = L && L.t === 's' ? L : null, d = s && STICKERS[s.id], pic = d && d[4], own = d && (d[0] === 'mascot' || pic);
     return [H2('สติกเกอร์'), s && h('div', { class: 'box' }, !own && [H3('สีหลัก'), swatch((s.c && s.c[0]) || d[2][0], v => { s.c = [v, s.c && s.c[1]]; }), d[2][1] && [H3('สีรอง'), swatch((s.c && s.c[1]) || d[2][1], v => { s.c = [s.c && s.c[0], v]; })]], degSlider(), slider('ความทึบ', 10, 100, (s.o ?? 1) * 100, v => { s.o = v / 100; }, '%'), !pic && chips([[false, 'ไม่มีขอบ'], [true, 'ขอบขาวแบบไดคัท']], !!s.out, v => change(() => { s.out = v; }))),
-    chips(Object.entries(STICKER_CATS), pick.stk, id => { pick.stk = id; renderPanel(true); }),
-    h('div', { class: 'grid c4' }, Object.entries(STICKERS).filter(([, v]) => pick.stk === 'all' || v[0] === pick.stk).map(([id, v]) => item(art(150, 150, (x, w) => { if (v[4] && !stickerPic(id).ok) return void stickerPic(id).ready.then(() => { if (stickerPic(id).ok) drawSticker(x, id, w / 2, w / 2, Math.min(w * .94, w * .94 / v[1])); }); const m = v[0] === 'mascot', z = Math.min(w * .94, w * (m ? .8 : .94) / v[1]); drawSticker(x, id, w / 2, w * (m ? .57 : .5), z); }), 'x', false, () => { const n = doc.layers.length; addLayer({ ...newSticker(id), x: DW * (.5 + ((n * 7) % 5 - 2) * .05), y: doc.H * (.5 + ((n * 3) % 5 - 2) * .04) }); }, '', { 'aria-label': 'สติกเกอร์ ' + (v[4] ? STICKER_CATS[v[0]] + ' ' + parseInt(id.slice(-2), 10) : id), 'data-drag': 'stk|' + id })))];
+    h('input', { type: 'search', class: 'find', placeholder: 'ค้นหา เช่น แมว หัวใจ เค้ก', 'aria-label': 'ค้นหาสติกเกอร์', value: pick.q || '', oninput: e => { pick.q = e.target.value; clearTimeout(find.t); find.t = setTimeout(() => find.fill(), 160); } }), find.box = h('div', {}), find.fill()];
   },
   text() {
     const L = curLayer(), t = L && L.t === 't' ? L : null; let out = [H2('ข้อความ')];
