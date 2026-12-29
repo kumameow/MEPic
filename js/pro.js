@@ -62,10 +62,10 @@ const MAKEUP = [['lp', 'ลิป', 0, '#c4474f'], ['bs', 'บลัช', 0, '#e
 const MK_COLORS = { lp: ['#c4474f', '#e0666a', '#b5304a', '#d9776c', '#a34a3c', '#8c2f3a', '#e58a7d', '#c65f86', '#9a5548'], bs: ['#ec8a86', '#f0a07a', '#e77b98', '#d98a6a', '#c96f72'], sd: ['#a8694f', '#c98a5a', '#8a5a70', '#b86a78', '#6d5a4a', '#5a6a80', '#c9a24a'], ln: ['#2a1a18', '#4a3024', '#2a3350', '#5a2a3a'], bw: ['#4a3226', '#2e2420', '#6b4a34', '#8a6244'], ls: ['#7a5638', '#8a7a5a', '#5f7f9a', '#6a8a6a', '#8a8a92', '#7a5f8f'] };
 const LOOKS_MK = [['ไม่แต่ง', {}], ['ใสธรรมชาติ', { lp: 32, 'lp#': '#e0666a', bs: 26, 'bs#': '#ec8a86', bw: 18, hl: 18 }], ['เกาหลีฉ่ำ', { lp: 46, 'lp#': '#d9776c', bs: 36, 'bs#': '#f0a07a', sd: 18, 'sd#': '#c98a5a', ln: 22, bw: 22, hl: 34 }], ['ส้มอิฐ', { lp: 62, 'lp#': '#a34a3c', bs: 30, 'bs#': '#d98a6a', sd: 40, 'sd#': '#a8694f', ln: 34, bw: 34, ct: 22 }], ['แดงคลาสสิก', { lp: 78, 'lp#': '#b5304a', bs: 18, sd: 20, ln: 56, bw: 36, ct: 26, hl: 22 }], ['ชมพูหวาน', { lp: 48, 'lp#': '#c65f86', bs: 46, 'bs#': '#e77b98', sd: 28, 'sd#': '#b86a78', ln: 20, hl: 26 }], ['ปาร์ตี้', { lp: 66, 'lp#': '#8c2f3a', bs: 26, sd: 58, 'sd#': '#8a5a70', ln: 66, bw: 40, ct: 34, hl: 44 }]];
 const BODY = [['all', 'หุ่นเพรียว'], ['waist', 'เอว'], ['hip', 'สะโพก'], ['sh', 'ไหล่'], ['arm', 'แขน'], ['leg', 'ต้นขา'], ['calf', 'น่อง'], ['long', 'ขายาว', 0], ['tall', 'เพิ่มส่วนสูง', 0], ['head', 'หัวเล็ก', 0]];
-const newRt = () => ({ f: [], b: {}, bg: {}, heal: [], push: null, paint: null });
+const newRt = () => ({ f: [], b: {}, bg: {}, heal: [], push: null, paint: null, mk: null });
 const has = o => o && Object.entries(o).some(([k, v]) => !k.endsWith('#') && v);
 const rtEmpty = r => !r.f.some(has) && !has(r.b) && !has(r.bg) && !r.heal.length && !r.push && !r.paint;
-const rtKeyPix = r => JSON.stringify([r.f.map(f => f && [...SKIN, ...MAKEUP].map(t => [f[t[0]] || 0, f[t[0] + '#'] || 0])), r.bg, r.heal, r.paint ? r.paint.n : 0]);
+const rtKeyPix = r => JSON.stringify([r.f.map(f => f && [...SKIN, ...MAKEUP].map(t => [f[t[0]] || 0, f[t[0] + '#'] || 0])), r.heal, r.paint ? r.paint.n : 0]), rtKeyBack = r => JSON.stringify([r.bg, r.mk ? r.mk.n : 0]);
 
 /* ---------- face parts ---------- */
 const FI = {
@@ -288,9 +288,10 @@ function applyPaint(cv, p) {
 }
 /* ---------- background: blur, dim, remove, new colour ---------- */
 const BACK = [['blur', 'เบลอหลัง', 0], ['dim', 'หลังมืดลง', 0], ['gray', 'หลังขาวดำ', 0]];
-function backdrop(cv, seg, bg) {
-  if (!seg || !has(bg)) return cv; const W = cv.width, H = cv.height, m = seg.d, mc = mkCanvas(m.w, m.h), y = mc.getContext('2d'), im = y.createImageData(m.w, m.h); for (let i = 0; i < m.length; i++) im.data[i * 4 + 3] = m[i] * 255; y.putImageData(im, 0, 0);
-  const who = mkCanvas(W, H), a = who.getContext('2d'); a.drawImage(cv, 0, 0); a.globalCompositeOperation = 'destination-in'; a.imageSmoothingQuality = 'high'; a.drawImage(mc, 0, 0, W, H); if (bg.cut) return who;
+function backdrop(cv, ai, rt, q) {
+  const bg = rt.bg, M = ['cut', 'color', 'ol', ...BACK.map(b => b[0])].some(k => bg[k]) && cutMask(ai, rt, q); if (!M) return cv; const W = cv.width, H = cv.height, mc = M.m;
+  const who = mkCanvas(W, H), a = who.getContext('2d'); a.drawImage(cv, 0, 0); a.globalCompositeOperation = 'destination-in'; a.imageSmoothingQuality = 'high'; a.drawImage(mc, 0, 0, W, H);
+  if (M.line) { a.globalCompositeOperation = 'destination-over'; a.drawImage(M.line, 0, 0, W, H); } if (bg.cut) return who;
   const out = mkCanvas(W, H), o = out.getContext('2d', { willReadFrequently: true });
   if (bg.color) { o.fillStyle = bg.color; o.fillRect(0, 0, W, H); }
   else {
@@ -306,6 +307,7 @@ function backdrop(cv, seg, bg) {
 }
 /* ---------- all together: first the pixels, then the shape ---------- */
 function retouchPixels(src, w, h, rt, ai) {
-  let c = copyOf(src, w, h); for (const s of rt.heal) heal(c, s); (ai.face || []).forEach((lm, i) => retouchFace(c, lm, rt.f[i])); if (rt.paint) applyPaint(c, rt.paint); return backdrop(c, ai.seg, rt.bg);
+  let c = copyOf(src, w, h); for (const s of rt.heal) heal(c, s); (ai.face || []).forEach((lm, i) => retouchFace(c, lm, rt.f[i])); if (rt.paint) applyPaint(c, rt.paint); return c;
 }
-const retouch = (src, w, h, rt, ai) => warp(retouchPixels(src, w, h, rt, ai), rt, ai);
+const retouch = (src, w, h, rt, ai, q = h / w) => warp(backdrop(retouchPixels(src, w, h, rt, ai), ai, rt, q), rt, ai);
+const bakeRt = S => { const k = Math.min(1, 3200 / Math.max(S.im.w, S.im.h)); return retouch(S.im.el, Math.round(S.im.w * k), Math.round(S.im.h * k), S.rt, S.im.ai || {}, S.q); };
