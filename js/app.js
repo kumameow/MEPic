@@ -286,7 +286,7 @@ function frameBox() {
 }
 
 /* ---------- panels ---------- */
-const TABS = [['tpl', 'เทมเพลต', 'tpl'], ['frame', 'เฟรม', 'frame'], ['photo', 'รูปภาพ', 'photo'], ['pro', 'แต่งหน้า–สี', 'face'], ['lay', 'เลย์เอาต์', 'lay'], ['stk', 'สติกเกอร์', 'stk'], ['text', 'ข้อความ', 'text'], ['bg', 'พื้นหลัง', 'bg'], ['draw', 'วาด', 'pen']];
+const TABS = [['tpl', 'เทมเพลต', 'tpl'], ['lay', 'เลย์เอาต์', 'lay'], ['frame', 'เฟรม', 'frame'], ['photo', 'รูปภาพ', 'photo'], ['pro', 'แต่งหน้า–สี', 'face'], ['stk', 'สติกเกอร์', 'stk'], ['text', 'ข้อความ', 'text'], ['bg', 'พื้นหลัง', 'bg'], ['draw', 'วาด', 'pen']];
 $('#tabs').append(...TABS.map(t => h('button', { type: 'button', 'data-t': t[0], onclick: () => setTab(t[0]) }, icon(t[2]), t[1])));
 function setTab(t) { if (t === 'pro') return openStudio(); tab = t; if (t === 'draw') sel = null; renderPanel(); renderCtx(); placeSel(); cv.style.cursor = t === 'draw' ? 'crosshair' : ''; }
 function refresh() { renderPanel(true); renderCtx(); paint(); }
