@@ -8,6 +8,14 @@ const PACKS = {
   song: ['ชุดสงกรานต์', { song01: 0.917, song02: 1.087, song03: 0.771, song04: 0.817, song05: 0.962, song06: 0.794, song07: 1.358, song08: 1.062, song09: 0.874, song10: 0.762, song11: 0.536, song12: 1.022 }],
   kid: ['ชุดวันเด็ก', { kid01: 1.277, kid02: 1.186, kid03: 1.156, kid04: 0.789, kid05: 0.916, kid06: 1.134, kid07: 0.954, kid08: 1.034, kid09: 0.858, kid10: 0.653, kid11: 1.715, kid12: 0.9, kid13: 0.594, kid14: 1.327, kid15: 0.654, kid16: 0.953, kid17: 1.557, kid18: 0.763 }],
 };
+/* bear, tabby and friends, cut by tools/cut_white.py. file name : height / width : Thai name */
+const PALS = {
+  palbear: ['น้องหมี', 'pal01:1.016:หมีดีใจ|pal02:1.286:หมีง่วงนอน|pal03:1.129:หมีเขิน|pal04:1.06:หมีงอน|pal05:1.005:หมีร้องไห้|pal06:1.199:หมีกอดหัวใจ|pal07:1.248:หมีกินน้ำผึ้ง|pal08:0.679:หมีนอนขี้เกียจ|pal09:1.097:หมีสุดเท่|pal10:1.557:หมีฉลองวันเกิด'],
+  palcat: ['น้องแมวสลิด', 'pal11:1.102:แมวสลิดยิ้มหวาน|pal12:1.088:แมวสลิดขยิบตา|pal13:1.095:แมวสลิดตกใจ|pal14:0.971:แมวสลิดห่มผ้านอน|pal16:1.218:แมวสลิดอ้อน|pal17:1.205:แมวสลิดเต้น|pal18:0.966:แมวสลิดในกล่อง|pal19:1.078:แมวสลิดกินปลา|pal20:1.047:แมวสลิดตาหัวใจ'],
+  palbun: ['กระต่ายและจิ้งจอก', 'pal21:0.894:กระต่ายถือดอกไม้|pal22:0.92:กระต่ายเขิน|pal23:1.432:กระต่ายดีใจ|pal24:0.914:กระต่ายกอดหมอน|pal25:1.355:กระต่ายกอดแครอท|pal26:1.1:จิ้งจอกน้อย|pal27:1.133:จิ้งจอกขยิบตา|pal28:1.212:จิ้งจอกอาย|pal29:0.948:จิ้งจอกหลับปุ๋ย|pal30:1.138:จิ้งจอกสุดเท่'],
+  palzoo: ['เพื่อนสัตว์', 'pal31:1.162:แพนด้ากอดไผ่|pal32:1.187:เพนกวินน้อย|pal33:1.091:นากน้อยถือหอย|pal34:1.397:คาปิบาราหัวส้ม|pal35:1.053:เม่นน้อยถือแอปเปิล|pal36:1.172:ลูกเป็ดน้อย|pal37:0.964:กบน้อยยิ้มกว้าง|pal38:1.142:แฮมสเตอร์กินเมล็ด|pal39:1.052:โคอาลาเกาะต้นไม้|pal40:1.034:แรคคูนถือสตรอว์เบอร์รี'],
+  palduo: ['คู่ซี้และแก๊งเพื่อน', 'pal41:0.912:หมีกอดแมว|pal42:0.885:หมีกับกระต่ายชูสองนิ้ว|pal43:0.75:หมีแมวแปะมือ|pal44:0.892:หมีแบกแมว|pal45:0.82:แก๊งเพื่อนซี้|pal46:0.736:หมีแมวแย่งปลา|pal47:0.826:แก๊งนอนกอดกัน|pal48:0.859:แก๊งปาร์ตี้|pal49:0.777:ขบวนพาเหรด|pal50:0.838:หมีแมวถือหัวใจ'],
+};
 const STICKER_GROUPS = []; // two rows of choices: group, then category
 const stickerPics = new Map(); // id -> { img, ready }
 const picUrl = id => id.startsWith('c_') ? `stickers/cute/${id.slice(2)}.webp` : `stickers/${id}.webp`;
@@ -22,13 +30,15 @@ function stickerPic(id) {
 }
 {
   const packs = {}, cats = {}, add = (id, cat, ratio, name) => { packs[id] = [cat, ratio, ['#ffffff'], g => { const p = stickerPic(id); if (p.ok && !g.ghost) { g.x.imageSmoothingQuality = 'high'; g.x.drawImage(p.img, 0, 0, 100, 100 * ratio); } }, true, name]; };
+  for (const [k, [name, list]] of Object.entries(PALS)) { cats[k] = name; for (const s of list.split('|')) { const [id, ratio, th] = s.split(':'); add(id, k, +ratio, th); } }
   for (const [k, [name, list]] of Object.entries(CUTE)) { cats['cute' + k] = name; for (const s of list.split('|')) { const [id, ratio, th] = s.split(':'); add('c_' + id, 'cute' + k, +ratio, th); } }
   for (const [k, [name, list]] of Object.entries(PACKS)) {
     cats['pic' + k] = name;
     for (const [id, ratio] of Object.entries(list)) add(id, 'pic' + k, ratio, name + ' ' + parseInt(id.slice(-2), 10));
   }
   const put = (o, first) => { const rest = { ...o }; for (const k in o) delete o[k]; Object.assign(o, first, rest); };
-  put(STICKERS, packs); const { all, mascot } = STICKER_CATS; put(STICKER_CATS, { all, mascot, ...cats });
-  const g = f => Object.keys(STICKER_CATS).filter(k => k !== 'all' && k !== 'mascot' && f(k)), fest = k => k.startsWith('pic') || k === 'xmas' || k === 'fest', cute = k => k.startsWith('cute');
-  STICKER_GROUPS.push(['cute', 'น่ารัก', g(cute)], ['fest', 'เทศกาล', g(fest)], ['draw', 'ลายวาด เปลี่ยนสีได้', g(k => !cute(k) && !fest(k))]);
+  put(STICKERS, packs); const { all } = STICKER_CATS; delete STICKER_CATS.mascot; put(STICKER_CATS, { all, ...cats }); // the older Santa-hat mascots stay for frames and the logo only
+  const g = f => Object.keys(STICKER_CATS).filter(k => k !== 'all' && f(k)), fest = k => k.startsWith('pic') || k === 'xmas' || k === 'fest', cute = k => k.startsWith('cute'), pal = k => k in PALS;
+  STICKER_GROUPS.push(['pal', 'น้องหมีและผองเพื่อน', g(pal)], ['cute', 'น่ารัก', g(cute)], ['fest', 'เทศกาล', g(fest)], ['draw', 'ลายวาด เปลี่ยนสีได้', g(k => !pal(k) && !cute(k) && !fest(k))]);
 }
+const tplPics = Promise.all(['pal20', 'pal42', 'pal50'].map(id => stickerPic(id).ready)); // used inside templates

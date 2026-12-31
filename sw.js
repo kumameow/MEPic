@@ -1,7 +1,7 @@
 /* MEPic offline copy. Registered only after the user agrees. Release numbers are raised by tools/release.py. */
-const VER = 'mepic-11', FONTS = 'mepic-fonts', AI = 'mepic-ai-1.5.0';
+const VER = 'mepic-12', FONTS = 'mepic-fonts', AI = 'mepic-ai-1.5.0';
 const PICS = 'mepic-cute-1';
-const SHELL = ['./', 'manifest.webmanifest', 'version.json', 'icon.png', 'icons/icon-192.png', 'style.css?v=11', ...['art', 'mascots', 'cute', 'packs', 'frames', 'layouts', 'engine', 'pro', 'cutout', 'settings', 'app', 'crop', 'studio', 'update', 'guide', 'boot'].map(f => `js/${f}.js?v=11`), ...['all', 'duo', 'bear', 'cat', 'bearhead', 'cathead'].flatMap(n => [`stickers/m_${n}.webp`, `stickers/m_${n}_t.webp`])];
+const SHELL = ['./', 'manifest.webmanifest', 'version.json', 'icon.png', 'icons/icon-192.png', 'style.css?v=12', ...['art', 'mascots', 'cute', 'packs', 'frames', 'layouts', 'engine', 'pro', 'cutout', 'settings', 'app', 'crop', 'studio', 'update', 'guide', 'boot'].map(f => `js/${f}.js?v=12`), ...['all', 'duo', 'bear', 'cat', 'bearhead', 'cathead'].flatMap(n => [`stickers/m_${n}.webp`, `stickers/m_${n}_t.webp`]), ...['pal20', 'pal42', 'pal50'].map(n => `stickers/${n}.webp`)];
 /* files are published one by one: never store a release that is under 3 minutes old, the browser tries again on the next visit */
 const settled = async () => { const r = await fetch('version.json', { cache: 'no-store' }), now = Date.parse(r.headers.get('date')) || Date.now(); if (!r.ok || now - Date.parse(r.headers.get('last-modified')) < 18e4) throw new Error('release still settling'); };
 self.addEventListener('install', e => e.waitUntil(settled().then(() => caches.open(VER)).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));

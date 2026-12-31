@@ -28,7 +28,7 @@ let doc = docFromTpl(TEMPLATES[0]), sel = null, tab = 'tpl', swapFrom = null, di
 let hist = [JSON.stringify(doc)], hi = 0;
 const cv = $('#cv'), cx = cv.getContext('2d'); let cs = 1; // css px per document unit
 const pen = { pen: 'pen', c: '#b5472f', sw: 12 };
-const pick = { tpl: 'xmas', frame: 'xmas', stk: 'mascot', lay: 'all' };
+const pick = { tpl: 'xmas', frame: 'xmas', stk: 'g:pal', lay: 'all' };
 
 let queued = false;
 function paint() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; render(cx, doc, { scale: cv.width / DW, mode: 'edit' }); placeSel(); }); }
@@ -309,13 +309,13 @@ const H2 = t => h('h2', {}, t), H3 = t => h('h3', {}, t);
 const find = {
   fill() {
     const q = (pick.q || '').trim().toLowerCase(), G = STICKER_GROUPS.find(g => pick.stk === 'g:' + g[0] || g[2].includes(pick.stk)), go = id => { pick.stk = id; find.fill(); find.box.querySelectorAll('[aria-pressed=true]').forEach(b => b.scrollIntoView({ block: 'nearest', inline: 'center' })); };
-    const list = Object.entries(STICKERS).filter(([id, v]) => q ? [v[5], STICKER_CATS[v[0]], id.replace(/^c_/, '').replace(/_/g, ' ')].some(t => t && t.toLowerCase().includes(q)) : pick.stk === 'all' || v[0] === pick.stk || (G && pick.stk === 'g:' + G[0] && G[2].includes(v[0])));
+    const list = Object.entries(STICKERS).filter(([id, v]) => v[0] === 'mascot' ? false : q ? [v[5], STICKER_CATS[v[0]], id.replace(/^c_/, '').replace(/_/g, ' ')].some(t => t && t.toLowerCase().includes(q)) : pick.stk === 'all' || v[0] === pick.stk || (G && pick.stk === 'g:' + G[0] && G[2].includes(v[0])));
     if (q) list.sort((a, b) => !(a[1][5] || '').includes(q) - !(b[1][5] || '').includes(q)); // names first, then categories
-    find.box.replaceChildren(...[!q && chips([['all', 'ทั้งหมด'], ['mascot', STICKER_CATS.mascot], ...STICKER_GROUPS.map(g => ['g:' + g[0], g[1]])], G ? 'g:' + G[0] : pick.stk, go), !q && G && chips([['g:' + G[0], 'ทุกหมวด'], ...G[2].map(k => [k, STICKER_CATS[k]])], pick.stk, go),
+    find.box.replaceChildren(...[!q && chips([['all', 'ทั้งหมด'], ...STICKER_GROUPS.map(g => ['g:' + g[0], g[1]])], G ? 'g:' + G[0] : pick.stk, go), !q && G && chips([['g:' + G[0], 'ทุกหมวด'], ...G[2].map(k => [k, STICKER_CATS[k]])], pick.stk, go),
       h('p', { class: 'note', role: 'status' }, list.length ? `${list.length} ชิ้น แตะเพื่อวาง หรือลากไปบนรูป` : 'ไม่เจอสติกเกอร์นี้ ลองคำอื่น เช่น หมี ดอกไม้ ขนม'), h('div', { class: 'grid c4' }, list.map(([id, v]) => find.cell(id, v)))].filter(Boolean));
   },
   cell(id, v) {
-    const m = v[0] === 'mascot', pic = v[4] ? h('img', { src: picUrl(id), loading: 'lazy', decoding: 'async', alt: '', draggable: 'false' }) : art(150, 150, (x, w) => drawSticker(x, id, w / 2, w * (m ? .57 : .5), Math.min(w * .94, w * (m ? .8 : .94) / v[1])));
+    const pic = v[4] ? h('img', { src: picUrl(id), loading: 'lazy', decoding: 'async', alt: '', draggable: 'false' }) : art(150, 150, (x, w) => drawSticker(x, id, w / 2, w * .5, Math.min(w * .94, w * .94 / v[1])));
     return item(pic, 'x', false, () => { const n = doc.layers.length; addLayer({ ...newSticker(id), x: DW * (.5 + ((n * 7) % 5 - 2) * .05), y: doc.H * (.5 + ((n * 3) % 5 - 2) * .04) }); }, '', { 'aria-label': 'สติกเกอร์ ' + (v[5] || id), title: v[5] || '', 'data-drag': 'stk|' + id });
   }
 };
