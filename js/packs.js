@@ -18,7 +18,8 @@ const PALS = {
 };
 const STICKER_GROUPS = []; // two rows of choices: group, then category
 const stickerPics = new Map(); // id -> { img, ready }
-const picUrl = id => id.startsWith('c_') ? `stickers/cute/${id.slice(2)}.webp` : `stickers/${id}.webp`;
+const SET_IDS = new Set(Object.values(SETS).flatMap(([, l]) => l.split('|').map(s => s.split(':')[0])));
+const picUrl = id => SET_IDS.has(id) ? `stickers/sets/${id}.webp` : id.startsWith('c_') ? `stickers/cute/${id.slice(2)}.webp` : `stickers/${id}.webp`;
 function stickerPic(id) {
   let p = stickerPics.get(id); if (p) return p;
   const img = new Image(); p = { img, ok: false }; stickerPics.set(id, p);
@@ -30,7 +31,7 @@ function stickerPic(id) {
 }
 {
   const packs = {}, cats = {}, add = (id, cat, ratio, name) => { packs[id] = [cat, ratio, ['#ffffff'], g => { const p = stickerPic(id); if (p.ok && !g.ghost) { g.x.imageSmoothingQuality = 'high'; g.x.drawImage(p.img, 0, 0, 100, 100 * ratio); } }, true, name]; };
-  for (const [k, [name, list]] of Object.entries(PALS)) { cats[k] = name; for (const s of list.split('|')) { const [id, ratio, th] = s.split(':'); add(id, k, +ratio, th); } }
+  for (const [k, [name, list]] of Object.entries({ ...PALS, ...SETS })) { cats[k] = name; for (const s of list.split('|')) { const [id, ratio, th] = s.split(':'); add(id, k, +ratio, th); } }
   for (const [k, [name, list]] of Object.entries(CUTE)) { cats['cute' + k] = name; for (const s of list.split('|')) { const [id, ratio, th] = s.split(':'); add('c_' + id, 'cute' + k, +ratio, th); } }
   for (const [k, [name, list]] of Object.entries(PACKS)) {
     cats['pic' + k] = name;
@@ -38,7 +39,7 @@ function stickerPic(id) {
   }
   const put = (o, first) => { const rest = { ...o }; for (const k in o) delete o[k]; Object.assign(o, first, rest); };
   put(STICKERS, packs); const { all } = STICKER_CATS; delete STICKER_CATS.mascot; put(STICKER_CATS, { all, ...cats }); // the older Santa-hat mascots stay for frames and the logo only
-  const g = f => Object.keys(STICKER_CATS).filter(k => k !== 'all' && f(k)), fest = k => k.startsWith('pic') || k === 'xmas' || k === 'fest', cute = k => k.startsWith('cute'), pal = k => k in PALS;
-  STICKER_GROUPS.push(['pal', 'น้องหมีและผองเพื่อน', g(pal)], ['cute', 'น่ารัก', g(cute)], ['fest', 'เทศกาล', g(fest)], ['draw', 'ลายวาด เปลี่ยนสีได้', g(k => !pal(k) && !cute(k) && !fest(k))]);
+  const g = f => Object.keys(STICKER_CATS).filter(k => k !== 'all' && f(k)), fest = k => k.startsWith('pic') || k === 'xmas' || k === 'fest', cute = k => k.startsWith('cute'), pal = k => k in PALS, folk = ['boy', 'girl', 'emo'], set = k => k in SETS;
+  STICKER_GROUPS.push(['pal', 'น้องหมีและผองเพื่อน', g(pal)], ['folk', 'ตัวการ์ตูน', folk], ['deco', 'ธรรมชาติและของตกแต่ง', g(k => set(k) && !folk.includes(k))], ['cute', 'น่ารัก', g(cute)], ['fest', 'เทศกาล', g(fest)], ['draw', 'ลายวาด เปลี่ยนสีได้', g(k => !pal(k) && !set(k) && !cute(k) && !fest(k))]);
 }
 const tplPics = Promise.all(['pal20', 'pal42', 'pal50'].map(id => stickerPic(id).ready)); // used inside templates
